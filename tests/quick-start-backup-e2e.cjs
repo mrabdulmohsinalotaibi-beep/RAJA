@@ -24,20 +24,20 @@ const first=wav('01-alpha.wav',1),second=wav('02-beta.wav',2),base=process.env.R
    localStorage.setItem(key+':positions',JSON.stringify({[l.id]:{listId:l.id,itemId:l.items[1].id,position:0,duration:0,done:false}}));
   },guest);
   await p.reload();await p.getByRole('button',{name:'كمّل من حيث توقفت',exact:true}).waitFor();assert.match(await p.locator('#recorderTitle').textContent(),/beta/);
-  await switchAccount('test-raja');await p.locator('#recorderMenu').click();await p.locator('#importGuestLibrary').click();await p.locator('#lessonStatus').filter({hasText:'إضافة 1'}).waitFor();
+  await switchAccount('test-raja');await p.locator('#recorderMenu').click();await p.locator('[data-tab-button=files]').click();await p.locator('#importGuestLibrary').click();await p.locator('#lessonStatus').filter({hasText:'إضافة 1'}).waitFor({state:'attached'});
   await p.locator('#recorderBack').click();await p.getByRole('button',{name:'كمّل من حيث توقفت',exact:true}).waitFor();assert.match(await p.locator('#recorderTitle').textContent(),/beta/);
   await p.addInitScript(l=>{if(sessionStorage.getItem('test-collision'))return;sessionStorage.setItem('test-collision','1');const key='raja-lessons-v1-test-raja';localStorage.setItem(key+':positions',JSON.stringify({[l.id]:{listId:l.id,itemId:l.items[0].id,position:.42,duration:1,done:false}}));},guest);
   // Stage the collision on document initialization, after the prior page has saved.
-  await p.reload();await p.evaluate(()=>window.rajaLessonsReady);await p.locator('#recorderMenu').click();await p.locator('#importGuestLibrary').click();await p.locator('#lessonStatus').filter({hasText:'إضافة 0'}).waitFor();
+  await p.reload();await p.evaluate(()=>window.rajaLessonsReady);await p.locator('#recorderMenu').click();await p.locator('[data-tab-button=files]').click();await p.locator('#importGuestLibrary').click();await p.locator('#lessonStatus').filter({hasText:'إضافة 0'}).waitFor({state:'attached'});
   assert.equal(await p.evaluate(()=>window.rajaLessons.state().position),.42);
   await p.locator('[data-tab-button=settings]').click();
   const dl=p.waitForEvent('download');await p.locator('#rajaExportLessons').click();const file=await dl;
   const bytes=fs.readFileSync(await file.path());const parsed=JSON.parse(bytes);
   assert.equal(parsed.lists.length,1);assert.equal(parsed.positions[guest.id].position,.42);assert.ok(Object.values(parsed.files).every(f=>f.hash));
-  const {page:q}=await setup({width:1360,height:900});
+  const {page:q,switchAccount:switchRestore}=await setup({width:1360,height:900});await switchRestore('test-raja-restore');q.setDefaultTimeout(8000);
   await q.locator('#recorderMenu').click();await q.locator('[data-tab-button=settings]').click();
   const restore=()=>q.locator('#rajaRestoreLessons').setInputFiles({name:'raja.json',mimeType:'application/json',buffer:bytes});
-  await restore();await q.locator('#rajaBackupStatus').filter({hasText:'ملفات مطلوبة'}).waitFor();assert.equal(await q.evaluate(()=>window.rajaLessons.snapshot().length),0);
+  await restore();await q.waitForFunction(()=>document.querySelector('#rajaBackupStatus').textContent.length>0);assert.match(await q.locator('#rajaBackupStatus').textContent(),/ملفات مطلوبة/);assert.equal(await q.evaluate(()=>window.rajaLessons.snapshot().length),0);
   await q.locator('[data-tab-button=files]').click();await q.locator('#localImport').setInputFiles([{...first,name:'renamed-one.wav'},{...second,name:'renamed-two.wav'}]);await q.waitForFunction(async()=> (await window.rajaLibrary.items()).length===2);
   await q.locator('[data-tab-button=settings]').click();await restore();await q.locator('#rajaBackupStatus').filter({hasText:'تمت استعادة 1'}).waitFor();
   await restore();await q.locator('#rajaBackupStatus').filter({hasText:'موجودة هنا بالفعل'}).waitFor();

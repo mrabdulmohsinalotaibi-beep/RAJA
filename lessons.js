@@ -684,8 +684,9 @@ window.rajaLessonsReady=(async()=>{
     let points={};try{points=JSON.parse(localStorage.getItem('raja-lessons-v1-local:positions')||'{}')}catch{}
     const listsAdded=window.rajaLessons.importLocalLists(guest,points,localStorage.getItem('raja-lessons-v1-local:selected'));
     await reloadLibrary();
-    tell('تم فحص '+count+' عناصر وإضافة '+listsAdded+' قوائم من مكتبة هذا الجهاز. لا توجد مزامنة سحابية.');
-   }catch(e){tell(e.message||'تعذر استيراد مكتبة الضيف.',true)}
+    const message='تم فحص '+count+' عناصر وإضافة '+listsAdded+' قوائم من مكتبة هذا الجهاز. لا توجد مزامنة سحابية.';
+    tell(message);if($('localStatus'))$('localStatus').textContent=message;
+   }catch(e){const message=e.message||'تعذر استيراد مكتبة الضيف.';tell(message,true);if($('localStatus'))$('localStatus').textContent=message;}
    finally{importButton.disabled=false}
   };
  }
