@@ -67,7 +67,7 @@
       const title = document.createElement('strong');
       title.textContent = readableLabel(item);
       const meta = document.createElement('small');
-      meta.textContent = 'أُرسل إلى المتصفح • ' + new Date(item.at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' });
+      meta.textContent = 'أُرسل للتنزيل • ' + new Date(item.at).toLocaleString('ar-SA', { dateStyle: 'short', timeStyle: 'short' });
       const source = document.createElement('small');
       source.className = 'request-source';
       source.textContent = item.url;
@@ -112,28 +112,10 @@
       if (!value) { message.textContent='الحافظة فارغة.';return; }
       $('url').value = value;
       $('url').dispatchEvent(new Event('input', { bubbles: true }));
-      message.textContent = 'تم لصق الرابط. اضغط «عرض الصيغ» لاستكمال التنزيل.';
-      $('check').click();
+      message.textContent = 'تم لصق الرابط. اختر التشغيل أو اعرض صيغ التنزيل.';
     } catch {
       message.textContent = 'لا يسمح المتصفح بقراءة الحافظة مباشرة. اضغط داخل الحقل واختر «لصق».';
       $('url').focus();
-    }
-  });
-  $('browseMedia')?.addEventListener('click', () => {
-    const raw = $('url').value.trim();
-    const id = window.rajaYoutubeId?.(raw);
-    if (!raw) {
-      $('pasteStatus').textContent = 'ألصق رابط فيديو أو ملف وسائط أولًا، ثم اضغط زر المتصفح لمشاهدته.';
-      $('url').focus();
-      return;
-    }
-    if (id) {
-      window.rajaShowPlayer?.();
-      window.rajaOpenYoutube?.(id);
-      $('playerDetails')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      $('check').click();
-      $('pasteStatus').textContent = 'يمكن فتح رابط ملف الوسائط بعد التعرف على صيغته.';
     }
   });
   $('url')?.addEventListener('keydown', event => {
@@ -153,8 +135,7 @@
   if (shared && shared.length < 1200) {
     $('url').value = shared;
     $('url').dispatchEvent(new Event('input', { bubbles: true }));
-    $('pasteStatus').textContent = 'تم استلام الرابط المُشارك. اختر الصيغة لتنزيله.';
-    setTimeout(() => $('check')?.click(), 250);
+    $('pasteStatus').textContent = 'تم استلام الرابط المُشارك. اختر التشغيل أو اعرض صيغ التنزيل.';
   }
   if(shared)switchTab('search');else{
     $('recorderScreen').hidden=false;$('managementScreen').hidden=true;

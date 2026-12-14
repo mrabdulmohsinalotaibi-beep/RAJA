@@ -149,6 +149,30 @@ async function exportItem(item){
   setTimeout(()=>URL.revokeObjectURL(u),60000);
   say('أُرسل الملف إلى التنزيلات. على الآيفون قد تحتاج اختيار «حفظ في الملفات».');
 }
+let playlistItem=null;
+function choosePlaylist(item){
+ const dialog=$('libraryPlaylistDialog'),picker=$('libraryPlaylistSelect');
+ playlistItem=item;$('libraryPlaylistItem').textContent=item.name;
+ picker.replaceChildren();
+ for(const list of window.rajaLessons?.listOptions?.()||[]){const o=document.createElement('option');o.value=list.id;o.textContent=list.name;picker.append(o)}
+ const create=document.createElement('option');create.value='new';create.textContent='＋ قائمة جديدة';picker.append(create);
+ $('libraryPlaylistName').value='';$('libraryPlaylistStatus').textContent='';picker.onchange();dialog.showModal();
+}
+$('libraryPlaylistSelect').onchange=()=>{
+ const creating=$('libraryPlaylistSelect').value==='new';
+ $('libraryPlaylistNameRow').hidden=!creating;$('libraryPlaylistName').required=creating;
+};
+$('libraryPlaylistCancel').onclick=()=>$('libraryPlaylistDialog').close();
+$('libraryPlaylistForm').onsubmit=async e=>{
+ e.preventDefault();if(!playlistItem)return;
+ const form=e.currentTarget,submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
+ try{
+  await window.rajaLessonsReady;
+  const result=await window.rajaLessons.addLibraryItem(playlistItem.id,{listId:$('libraryPlaylistSelect').value,newName:$('libraryPlaylistName').value});
+  $('libraryPlaylistDialog').close();say(result.added?'أُضيف إلى «'+result.name+'» بدون نسخ الملف.':'المقطع موجود بالفعل في «'+result.name+'».');
+ }catch(error){$('libraryPlaylistStatus').textContent=error.message||'تعذرت الإضافة.'}
+ finally{submit.disabled=false;}
+};
 async function refresh(){
   const items=(await localItems()).sort((a,b)=>b.at-a.at);
   const filtered=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
@@ -162,7 +186,7 @@ async function refresh(){
     const small=document.createElement('small');small.textContent=(item.type==='youtube'?'رابط مشاهدة فقط، وليس فيديو منزّلًا':fmt(item.size)+' — محفوظ على هذا الجهاز فقط')+' • '+new Date(item.at).toLocaleDateString('ar-SA');
     copy.append(strong,small);
     const actions=document.createElement('div');actions.className='line';
-    actions.append(button(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item)));
+    actions.append(button(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item)),button('أضف إلى قائمة',()=>choosePlaylist(item)));
     if(item.type==='file'){
       actions.append(button('حفظ في الملفات',()=>exportItem(item)));
     }
@@ -175,18 +199,20 @@ async function refresh(){
 }
 let busy=false;
 async function saveCurrent(){
-  if(busy)return;
-  const raw=$('url').value.trim();if(!raw){say('ألصق رابط الملف أولًا.',true);return;}
-  busy=true;$('addToLibrary').disabled=true;
+  if(busy)return false;
+  const report=(m,bad=false)=>{say(m,bad);$('linkSaveStatus').textContent=m};
+  const raw=$('url').value.trim();if(!raw){report('ألصق رابط الملف أولًا.',true);return false;}
+  busy=true;const control=$('formatKeep');control.disabled=true;
   try{
     const yt=window.rajaYoutubeId(raw);
     if(yt){
+      if((await localItems()).some(item=>item.type==='youtube'&&item.videoId===yt)){report('رابط المشاهدة موجود بالفعل في ملفاتي.');return true;}
       await write({id:uid(),type:'youtube',videoId:yt,name:'مقطع يوتيوب '+yt,at:Date.now()});
-      say('حفظت رابط يوتيوب للمشاهدة فقط. لا يمكن تنزيل ملف يوتيوب من مشغل التضمين.');
+      report('حفظت رابط يوتيوب للمشاهدة فقط. لا يمكن تنزيل ملف يوتيوب من مشغل التضمين.');
     }else{
       const u=new URL(raw);
       if(!['https:','http:'].includes(u.protocol)||!/\.(mp4|webm|mov|m4v|mp3|m4a|wav|ogg|flac|aac)([?#]|$)/i.test(u.href))throw Error('استخدم رابط ملف صوت أو فيديو مباشر؛ روابط صفحات المواقع ليست ملفات.');
-      say('جاري تنزيل الملف المباشر وحفظه في جهازك...');
+      report('جاري تنزيل الملف المباشر وحفظه في جهازك...');
       const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),120000);
       let r;
       try{r=await fetch(u.href,{mode:'cors',credentials:'omit',signal:ctrl.signal});}finally{clearTimeout(timer);}
@@ -199,13 +225,13 @@ async function saveCurrent(){
       let name=decodeURIComponent(u.pathname.split('/').pop()||'media');
       name=name.replace(/[\\/:*?"<>|]/g,'_').slice(0,150);
       const saved=await saveChecked(new File([blob],name,{type:mime}));
-      if(!saved){say('تم تخطي الملف المكرر.');return}
-      say('نجح تنزيل الملف وحفظه في المكتبة المحلية. يمكنك تشغيله أو نقله إلى مجلد الملفات.');
+      if(!saved){report('تم تخطي الملف المكرر.');return false}
+      report('نجح تنزيل الملف وحفظه في المكتبة المحلية. يمكنك تشغيله أو نقله إلى مجلد الملفات.');
     }
-    await refresh();
+    await refresh();window.dispatchEvent(new Event('raja-library-change'));return true;
   }catch(e){
-    say(e.name==='QuotaExceededError'?'المساحة المتاحة لا تكفي لهذا الملف.':e.name==='AbortError'?'انتهت مهلة التنزيل.':e instanceof TypeError?'الخادم الخارجي لا يسمح للتطبيق بتنزيل هذا الرابط (CORS أو اتصال).':(e.message||'تعذر الحفظ'),true);
-  }finally{busy=false;$('addToLibrary').disabled=false;}
+    report(e.name==='QuotaExceededError'?'المساحة المتاحة لا تكفي لهذا الملف.':e.name==='AbortError'?'انتهت مهلة التنزيل.':e instanceof TypeError?'الخادم الخارجي لا يسمح للتطبيق بتنزيل هذا الرابط (CORS أو اتصال).':(e.message||'تعذر الحفظ'),true);return false;
+  }finally{busy=false;control.disabled=false;}
 }
 for(const id of ['localImport','file']){
   $(id).accept=MEDIA_ACCEPT;
@@ -221,7 +247,7 @@ for(const id of ['localImport','file']){
     finally{picker.disabled=false;if(id==='localImport')picker.value=''}
   });
 }
-$('addToLibrary').addEventListener('click',saveCurrent);
+window.rajaSaveCurrentLink=saveCurrent;
 $('localSearch').addEventListener('input',()=>refresh().catch(e=>say(e.message,true)));
 $('persistStorage').addEventListener('click',async()=>{
   try{const granted=await navigator.storage?.persist?.();say(granted?'قبل المتصفح طلب الاحتفاظ ببيانات الموقع؛ احتفظ بنسخة احتياطية رغم ذلك.':'لم يضمن المتصفح استمرار حفظ البيانات؛ احفظ نسخة في ملفات جهازك.');}

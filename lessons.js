@@ -604,6 +604,26 @@ window.rajaLessons={
  playPart:(id,index)=>{const list=lists.find(l=>l.id===id);if(list)return start(list,{partIndex:index})},
  refreshLists(clearPlayback=false){tick();save(false);const status=$('lessonStatus');if(clearPlayback&&status.dataset?.playback==='true')tell('');render()},
  importLocalLists:mergeLocalLists,
+ async addLibraryItem(id,{listId,newName}={}){
+  if(!scope)throw Error('مكتبة هذا الجهاز غير متاحة الآن.');
+  const item=(await window.rajaLibrary.items()).find(i=>i.id===id);
+  if(!item||!['file','youtube'].includes(item.type))throw Error('هذا الملف لم يعد موجودًا في المكتبة.');
+  const name=String(newName||'').trim().slice(0,100);
+  let list=lists.find(l=>l.id===listId),created=false;
+  if(!list&&listId==='new'){
+   if(!name)throw Error('اكتب اسم القائمة.');
+   if(lists.length>=50)throw Error('وصلت للحد الأقصى من القوائم.');
+   list={id:uid(),name,items:[],partMinutes:0,minutes:30,goalMinutes:0,start:'05:00',cursor:null,day:null,openListeningVersion:23};created=true;
+  }
+  if(!list)throw Error('اختر قائمة موجودة.');
+  if(list.items.some(i=>i.libraryId===item.id||item.type==='youtube'&&i.videoId===item.videoId))return {added:false,name:list.name};
+  if(list.items.length>=500)throw Error('وصلت القائمة للحد الأقصى من المقاطع.');
+  if(created)lists.push(list);
+  // Append metadata only. Keep the current cursor, media blob and playback untouched.
+  list.items.push({id:uid(),type:item.type,libraryId:item.id,videoId:item.videoId,mime:item.mime,title:item.name});
+  if(!save()){list.items.pop();if(created)lists.pop();save(false);throw Error('تعذر الحفظ. تحقق من مساحة الجهاز.')}
+  render();return {added:true,name:list.name};
+ },
  state(){
   const list=active?.list||selectedList();
   if(!list)return null;
