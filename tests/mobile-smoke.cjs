@@ -61,7 +61,7 @@ async function main() {
   });
   console.log('TEST: Mobile layout and five tabs');
   await page.goto(BASE, {waitUntil:'domcontentloaded',timeout:40000});
-  await page.waitForFunction(() => document.querySelector('#check')?.getAttribute('aria-label')==='عرض صيغ الفيديو والصوت',{timeout:20000});
+  await page.waitForFunction(() => document.querySelector('#check')?.textContent.trim()==='اعرض صيغ التنزيل',{timeout:20000});
   assert.equal(await page.locator('[data-tab-button]').count(),5);
   if(await page.locator('#recorderMenu').count())await page.locator('#recorderMenu').click();
   const overflow=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
