@@ -304,10 +304,10 @@
     const data=parse(input.value);
     if(!data){
       resetNetwork();current=null;picker.hidden=true;updateSSFallback();
-      if(!silent)$('notice').textContent='أدخل رابط YouTube أو رابط ملف مباشر بصيغة مدعومة.';
+      if(!silent)$('pasteStatus').textContent='أدخل رابطًا صالحًا أولًا.';
       return false;
     }
-    if(current?.url===data.url&&!force)return true;
+    if(current?.url===data.url&&!force&&!picker.hidden)return true;
     resetNetwork();
     current=data;
     picker.hidden=false;updateSSFallback();
@@ -345,7 +345,7 @@
   };
   function watchLink(){
     const data=parse(input.value);
-    if(!data){$('notice').textContent='أدخل رابط يوتيوب أو رابط ملف وسائط مباشر صحيح.';return}
+    if(!data){$('pasteStatus').textContent='أدخل رابطًا صالحًا أولًا.';return}
     // Playback must not wait for extraction or later redirect to a download site.
     clearTimeout(timer);resetNetwork();current=data;picker.hidden=true;
     window.rajaShowPlayer?.();
@@ -371,21 +371,17 @@
       if(saved)window.rajaSwitchTab?.('files');
       return;
     }
-    $('addToLibrary')?.click();
-    window.rajaSwitchTab?.('files');
+    if(await window.rajaSaveCurrentLink?.())window.rajaSwitchTab?.('files');
   };
   $('formatClose').onclick=()=>{picker.hidden=true;};
   input.addEventListener('input',()=>{
-    clearTimeout(timer);
-    if(!input.value.trim()){inspect(true);return}
-    timer=setTimeout(()=>inspect(true),550);
+    clearTimeout(timer);resetNetwork();picker.hidden=true;$('linkSaveStatus').textContent='';
+    const parsed=parse(input.value);
+    $('watchLink').textContent=parsed?.kind==='social'?'افتح في المصدر':'شغّل';
   });
-  input.addEventListener('change',()=>inspect(true));
-  $('check').setAttribute('aria-label','عرض صيغ الفيديو والصوت');
-  $('check').title='عرض صيغ الفيديو والصوت';
   $('check').onclick=()=>{
-    inspect(false,!picker.hidden&&['youtube','social'].includes(current?.kind)&&!!error);
+    $('pasteStatus').textContent='ألصق رابطًا واختر التشغيل أو عرض صيغ التنزيل.';inspect(false,!picker.hidden&&['youtube','social'].includes(current?.kind)&&!!error);
     if(!picker.hidden)picker.scrollIntoView({behavior:'smooth',block:'center'});
   };
-  if(input.value)inspect(true);
+  if(input.value)input.dispatchEvent(new Event('input'));
 })();

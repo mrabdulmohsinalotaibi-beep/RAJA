@@ -61,12 +61,13 @@ async function main() {
   });
   console.log('TEST: Mobile layout and five tabs');
   await page.goto(BASE, {waitUntil:'domcontentloaded',timeout:40000});
-  await page.waitForFunction(() => document.querySelector('#check')?.getAttribute('aria-label')==='عرض صيغ الفيديو والصوت',{timeout:20000});
+  await page.waitForFunction(() => document.querySelector('#check')?.textContent.trim()==='اعرض صيغ التنزيل',{timeout:20000});
   assert.equal(await page.locator('[data-tab-button]').count(),5);
   if(await page.locator('#recorderMenu').count())await page.locator('#recorderMenu').click();
   const overflow=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
   assert.ok(overflow.width<=overflow.viewport+2,'horizontal overflow: '+JSON.stringify(overflow));
   for(const tab of ['files','downloads','organizer','settings','search']){
+    if(tab==='downloads')await page.locator('[data-tab-button="search"]').click();
     await page.locator('[data-tab-button="'+tab+'"]').click();
     assert.equal(await page.locator('[data-tab-panel="'+tab+'"]').isVisible(),true,'tab '+tab+' not visible');
   }

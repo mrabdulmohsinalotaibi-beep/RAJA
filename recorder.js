@@ -38,6 +38,7 @@ let wasPlaying=null,listSignature='';
 function refresh(){
  const state=window.rajaLessons?.state()||{name:'كل صوتٍ له رَجْع',title:'ابدأ رحلة الاستماع',index:0,count:0,minutes:30,start:'05:00',position:0,duration:0,elapsed:0,playing:false,picture:false,active:false,done:false};
  if(state){
+  $('recorderScreen').classList.toggle('recorder-empty',!state.count&&!state.active);
   const options=window.rajaLessons?.listOptions?.()||[];
   if(state.listId&&!options.some(o=>o.id===state.listId))options.push({id:state.listId,name:state.name});
   const signature=JSON.stringify(options);
@@ -58,7 +59,7 @@ function refresh(){
   $('recorderPlayLabel').textContent=playLabel;
   $('recorderPlay').setAttribute('aria-label',playLabel);
   if(!state.playing&&state.count&&state.duration>state.position&&(state.resumable||state.active))$('recorderSubtitle').textContent+=' · المتبقي '+format(state.duration-state.position);
-  $('recorderGoal').hidden=!state.minutes;
+  $('recorderGoal').hidden=!state.minutes||!state.count;
   $('recorderGoalText').textContent=state.goalReached?'أكملت هدف اليوم ✓ · واصل بحرية':'هدف اليوم · '+format(state.elapsed)+' / '+format(state.minutes*60);
   $('recorderGoalProgress').value=state.minutes?Math.min(100,state.elapsed/(state.minutes*60)*100):0;
   const [h,m]=state.start.split(':').map(Number);$('recorderDayStart').textContent='\u2066'+num.format(h%12||12)+':'+num.format(m).padStart(2,'٠')+'\u2069'+(h>=12?' مساءً':' صباحًا');
