@@ -10,7 +10,14 @@ function home(){
 }
 window.rajaRecorderHome=home;
 $('recorderMenu').onclick=()=>window.rajaSwitchTab('organizer');$('recorderBack').onclick=home;
-$('recorderPlay').onclick=()=>void window.rajaLessons?.toggle();
+function openLessonForm(state){
+ window.rajaSwitchTab('organizer');
+ const card=state?.listId?[...document.querySelectorAll('[data-lesson-list]')].find(el=>el.dataset.lessonList===state.listId):null;
+ const manage=card?.querySelector('.lesson-manage-compact');
+ if(manage){manage.open=true;const add=manage.querySelector('.lesson-add');add.open=true;add.scrollIntoView({block:'nearest'});add.querySelector('input[type=file]').focus();return}
+ $('lessonNewList').onclick();
+}
+$('recorderPlay').onclick=()=>{const state=window.rajaLessons?.state();if(!state?.count&&!state?.active)return openLessonForm(state);void window.rajaLessons?.toggle()};
 $('recorderReplay').onclick=()=>void window.rajaLessons?.replay();
 $('recorderBack10').onclick=()=>window.rajaLessons?.seekBy(-10);
 $('recorderForward10').onclick=()=>window.rajaLessons?.seekBy(10);
@@ -32,7 +39,7 @@ function refresh(){
   }
   $('recorderList').value=state.listId||'';$('recorderList').disabled=options.length<2;
   $('recorderTitle').textContent=state.title;
-  $('recorderSubtitle').textContent=state.done?(state.segmented?'اكتمل الجزء · أعده أو انتقل للتالي':'اكتملت القائمة · يمكنك اختيار أي مقطع'):state.resumable?'جاهز للمتابعة · توقفت عند '+format(state.position):state.count?(state.segmented?'الجزء ':'المقطع ')+num.format(state.index)+' من '+num.format(state.count)+' · '+(state.playing?'تستمع الآن':'توقفت عند '+format(state.position)):'أضف دروسك من شاشة القوائم';
+  $('recorderSubtitle').textContent=state.done?(state.segmented?'اكتمل الجزء · أعده أو انتقل للتالي':'اكتملت القائمة · يمكنك اختيار أي مقطع'):state.resumable?'جاهز للمتابعة · توقفت عند '+format(state.position):state.count?(state.segmented?'الجزء ':'المقطع ')+num.format(state.index)+' من '+num.format(state.count)+' · '+(state.playing?'تستمع الآن':'توقفت عند '+format(state.position)):'أضف ملفاتك من جهازك، ثم ارجع من حيث توقفت.';
   $('recorderRepeat').value=String(state.repeatMode||0);$('recorderRepeat').disabled=!state.segmented;
   if(state.segmented&&state.repeatMode)$('recorderSubtitle').textContent+=' · التكرار '+num.format(state.repeatIteration)+(state.repeatMode===-1?' المستمر':' من '+num.format(state.repeatMode));
   $('recorderIndex').textContent=state.count?(state.segmented?'الجزء ':'المقطع ')+num.format(state.index)+' من '+num.format(state.count):'مكتبتك الصوتية';
@@ -40,7 +47,10 @@ function refresh(){
   $('recorderTargetLabel').textContent=state.segmented?'مدة الجزء':'الهدف اليومي';$('recorderTimeLabel').textContent=state.segmented?'مدة القائمة':'تجدد الإحصاء';
   $('recorderDaily').textContent=state.segmented?num.format(state.partMinutes)+' دقيقة':state.minutes?num.format(state.minutes)+' دقيقة':'استماع مفتوح';
   $('recorderPlay').disabled=!!state.preparing;
-  $('recorderPlayLabel').textContent=state.preparing?'جارٍ تجهيز الأجزاء...':state.playing?'إيقاف مؤقت':state.done?(state.segmented?'إعادة الجزء':'إعادة المقطع'):state.position>0?'كمّل من حيث توقفت':'ابدأ الاستماع';
+  const playLabel=state.preparing?'جارٍ تجهيز الأجزاء...':state.playing?'إيقاف مؤقت':state.done?(state.segmented?'إعادة الجزء':'إعادة المقطع'):!state.count?(state.listId?'أضف مقاطع للقائمة':'أضف أول درس'):state.resumable||state.active||state.position>0?'كمّل من حيث توقفت':'ابدأ الاستماع';
+  $('recorderPlayLabel').textContent=playLabel;
+  $('recorderPlay').setAttribute('aria-label',playLabel);
+  if(!state.playing&&state.count&&state.duration>state.position&&(state.resumable||state.active))$('recorderSubtitle').textContent+=' · المتبقي '+format(state.duration-state.position);
   $('recorderGoal').hidden=!state.minutes;
   $('recorderGoalText').textContent=state.goalReached?'أكملت هدف اليوم ✓ · واصل بحرية':'هدف اليوم · '+format(state.elapsed)+' / '+format(state.minutes*60);
   $('recorderGoalProgress').value=state.minutes?Math.min(100,state.elapsed/(state.minutes*60)*100):0;
@@ -55,7 +65,6 @@ function refresh(){
   document.querySelector('main').classList.toggle('recorder-playing',state.playing);
   if(wasPlaying!==state.playing){
    wasPlaying=state.playing;
-   $('recorderPlay').setAttribute('aria-label',state.playing?'إيقاف مؤقت':'تشغيل');
    const svg=$('recorderPlay').querySelector('svg');svg.replaceChildren();
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d',state.playing?'M8 4v16M16 4v16':'m8 4 12 8-12 8Z');svg.append(path);
