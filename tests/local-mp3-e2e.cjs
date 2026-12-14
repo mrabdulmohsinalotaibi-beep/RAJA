@@ -39,6 +39,7 @@ const tone=Buffer.from(fs.readFileSync(path.join(__dirname,'fixtures/tone.mp3.ba
   await page.getByRole('button',{name:'تشغيل القائمة',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#lessonAudio').currentTime>0);
   await page.reload();await page.locator('#recorderMenu').click();
+  await page.locator('.lesson-manage-compact>summary').click();
   await page.locator('.lesson-add>summary').click();
   // A storage failure must be visible in the same playlist screen.
   await page.evaluate(()=>{const original=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(stores,mode,...rest){if(mode==='readwrite')throw new DOMException('Storage full','QuotaExceededError');return original.call(this,stores,mode,...rest)}});

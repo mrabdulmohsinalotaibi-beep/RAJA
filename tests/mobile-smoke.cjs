@@ -67,6 +67,7 @@ async function main() {
   const overflow=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
   assert.ok(overflow.width<=overflow.viewport+2,'horizontal overflow: '+JSON.stringify(overflow));
   for(const tab of ['files','downloads','organizer','settings','search']){
+    if(tab==='downloads')await page.locator('[data-tab-button="search"]').click();
     await page.locator('[data-tab-button="'+tab+'"]').click();
     assert.equal(await page.locator('[data-tab-panel="'+tab+'"]').isVisible(),true,'tab '+tab+' not visible');
   }
