@@ -15,7 +15,7 @@ const first=wav('01-alpha.wav',1),second=wav('02-beta.wav',2),base=process.env.R
   };
   const {page:p,switchAccount}=await setup({width:390,height:844});
   await p.getByRole('button',{name:'أضف أول درس',exact:true}).click();await p.locator('#lessonName').fill('دروس تجريبية');
-  await p.locator('#lessonPartMinutes').fill('0');await p.locator('#lessonFiles').setInputFiles([first,second]);await p.locator('#lessonCreate button').click();
+  await p.locator('#lessonPartMinutes').fill('0');await p.locator('#lessonFiles').setInputFiles([first,second]);await p.locator('#lessonCreate button[type=submit]').click();
   await p.locator('.lesson-row').nth(1).waitFor({state:'attached'});
   // Exact boundary: the old cursor still points to the end of file one.
   const guest=await p.evaluate(()=>{const key='raja-lessons-v1-local',l=JSON.parse(localStorage.getItem(key))[0];return l});

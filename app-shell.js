@@ -30,15 +30,18 @@
     $('recorderMenu').hidden=true;$('recorderBack').hidden=false;
     for (const node of document.querySelectorAll('[data-tab-panel]')) node.hidden = node.dataset.tabPanel !== tab;
     for (const button of document.querySelectorAll('[data-tab-button]')) {
-      const on = button.dataset.tabButton === tab;
+      const on = button.dataset.tabButton === tab || (tab === 'downloads' && button.dataset.tabButton === 'search' && button.closest?.('.management-tabs'));
       button.classList.toggle('active', on);
       button.setAttribute('aria-current', on ? 'page' : 'false');
     }
     if (tab === 'downloads') drawHistory();
-    if (tab === 'organizer') window.rajaLessons?.refreshLists?.();
+    if (tab === 'organizer') window.rajaLessons?.refreshLists?.(true);
+    $('manageContent').append($('rajaFooter'));
     $('manageContent').scrollTop=0;
   }
   for (const b of document.querySelectorAll('[data-tab-button]')) b.addEventListener('click', () => switchTab(b.dataset.tabButton));
+
+  for (const b of document.querySelectorAll('[data-tab-link]')) b.addEventListener('click',()=>switchTab(b.dataset.tabLink));
 
   function readableLabel(entry) {
     if(entry.format) return entry.format + (entry.quality ? ' • ' + entry.quality + (entry.format === 'MP3' ? ' kbps' : 'p') : '');

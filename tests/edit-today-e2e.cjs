@@ -11,22 +11,22 @@ function wav(seconds){const b=Buffer.alloc(44+8000*seconds*2);b.write('RIFF');b.
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await page.route('**/api/auth/me',r=>r.fulfill({json:{configured:false,user:null}}));
   await page.goto('http://127.0.0.1:8772');await page.locator('#recorderMenu').click();
-  for(const name of ['قائمة الفقه','قائمة التفسير']){await page.locator('#lessonNewList').click();await page.locator('#lessonName').fill(name);await page.locator('#lessonMinutes').fill('1');await page.locator('#lessonPartMinutes').fill('0');await page.locator('#lessonCreate button').click()}
+  for(const name of ['قائمة الفقه','قائمة التفسير']){await page.locator('#lessonNewList').click();await page.locator('#lessonName').fill(name);await page.locator('#lessonMinutes').fill('1');await page.locator('#lessonPartMinutes').fill('0');await page.locator('#lessonCreate button[type=submit]').click()}
   await page.waitForFunction(()=>window.rajaLessons.snapshot().length===2);
   assert.match(await page.locator('#lessonListCount').textContent(),/2 من 50/);
   const ids=await page.evaluate(()=>window.rajaLessons.snapshot().map(l=>l.id));const a=page.locator('[data-lesson-list="'+ids[0]+'"]'),b=page.locator('[data-lesson-list="'+ids[1]+'"]');
   await a.locator('input[type=file]').setInputFiles([{name:'01-first.wav',mimeType:'audio/wav',buffer:wav(40)},{name:'02-second.wav',mimeType:'audio/wav',buffer:wav(40)}]);
   await page.waitForFunction(()=>window.rajaLessons.snapshot()[0].items.length===2);
-  await b.getByRole('combobox',{name:'درس من ملفاتي'}).selectOption({label:'01-first.wav'});await b.getByRole('button',{name:'إضافة من ملفاتي',exact:true}).click();
+  await b.locator('.lesson-manage-compact').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await b.getByRole('combobox',{name:'درس من ملفاتي'}).selectOption({label:'01-first.wav'});await b.getByRole('button',{name:'إضافة من ملفاتي',exact:true}).click();
   await page.waitForFunction(()=>window.rajaLessons.snapshot()[1].items.length===1);
-  await a.locator('.lesson-options>summary').click();await a.getByRole('button',{name:'تغيير موضع الاستماع',exact:true}).click();let form=a.locator('[data-today-editor]');const time=()=>form.getByRole('textbox',{name:'موضع الاستماع'});
+  await a.locator('.lesson-manage-compact').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await a.locator('.lesson-options>summary').click();await a.getByRole('button',{name:'تغيير موضع الاستماع',exact:true}).click();let form=a.locator('[data-today-editor]');const time=()=>form.getByRole('textbox',{name:'موضع الاستماع'});
   await time().fill('0:99');await form.getByRole('button',{name:'حفظ موضع الاستماع',exact:true}).click();assert.match(await form.getByRole('status').textContent(),/وقتًا صحيحًا/);
   await form.getByRole('button',{name:'المقطع التالي',exact:true}).click();await time().fill('0:45');await form.getByRole('button',{name:'حفظ موضع الاستماع',exact:true}).click();await form.getByRole('status').filter({hasText:'قبل نهاية المقطع'}).waitFor();
   await time().fill('٠:١٢');await form.getByRole('button',{name:'حفظ موضع الاستماع',exact:true}).click();await form.waitFor({state:'hidden'});
   let list=await page.evaluate(()=>window.rajaLessons.snapshot()[0]);assert.equal(list.cursor.id,list.items[1].id);assert.equal(list.cursor.offset,12);assert.equal(list.day.listened,0);
-  await a.getByRole('button',{name:'متابعة',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#lessonAudio').currentTime>=12&&!document.querySelector('#lessonAudio').paused);
+  await a.getByRole('button',{name:/^كمّل من /}).click();await page.waitForFunction(()=>document.querySelector('#lessonAudio').currentTime>=12&&!document.querySelector('#lessonAudio').paused);
   await page.locator('#recorderPlay').click();await page.locator('#recorderMenu').click();
-  await a.locator('.lesson-tracks>summary').click();await a.locator('.lesson-row').first().locator('.lesson-track-options>summary').click();await a.locator('.lesson-row').first().getByRole('button',{name:'تغيير الموضع',exact:true}).click();form=a.locator('[data-today-editor]');await time().fill('0:08');
+  await a.locator('.lesson-manage-compact').evaluateAll(nodes=>nodes.forEach(n=>n.open=true));await a.locator('.lesson-tracks>summary').click();await a.locator('.lesson-row').first().locator('.lesson-track-options>summary').click();await a.locator('.lesson-row').first().getByRole('button',{name:'تغيير الموضع',exact:true}).click();form=a.locator('[data-today-editor]');await time().fill('0:08');
   await form.getByRole('button',{name:'تقديم 10 ثوانٍ',exact:true}).click();assert.equal(await time().inputValue(),'0:18');await form.getByRole('button',{name:'رجوع 10 ثوانٍ',exact:true}).click();
   await form.getByRole('button',{name:'حفظ موضع الاستماع',exact:true}).click();await form.waitFor({state:'hidden'});await page.locator('#recorderBack').click();
   assert.equal(await page.evaluate(()=>window.rajaLessons.state().position),8);assert.equal(await page.locator('#lessonAudio').getAttribute('src'),null);
