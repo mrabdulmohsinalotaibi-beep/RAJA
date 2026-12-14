@@ -471,7 +471,7 @@ async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPar
  if(plan){
   const remembered=partPoint(list,plan,item.id,at??(point?.itemId===item.id?point.position:offset));
   chosenPart=partIndex===null?remembered.index:Math.max(0,Math.min(plan.count-1,Math.floor(partIndex)||0));
-  const bounds=core.partBounds(plan,chosenPart),absolute=(partIndex!==null||replay||point?.done)?bounds.start+Math.max(0,Math.min(bounds.duration,Number(atPart)||0)):bounds.start+remembered.position;
+  const bounds=core.partBounds(plan,chosenPart),absolute=(partIndex!==null||replay||point?.done&&at===null&&!itemId)?bounds.start+Math.max(0,Math.min(bounds.duration,Number(atPart)||0)):bounds.start+remembered.position;
   const source=core.sourceAt(plan,absolute);item=list.items.find(i=>i.id===source.id);offset=source.offset;
  }
 
@@ -655,8 +655,23 @@ window.rajaLessons={
  },
  stop,
  async playLibraryItem(item){
-  const found=lists.find(l=>l.items.some(i=>i.libraryId===item.id));
-  if(found)return start(found,{itemId:found.items.find(i=>i.libraryId===item.id).id,at:0});
+  const same=i=>i.libraryId===item.id;
+  if(active&&!active.done&&same(active.item)){
+   window.rajaRecorderHome?.();
+   if(media?.paused||yt?.getPlayerState?.()===2)return resume();
+   return;
+  }
+  const savedIn=list=>{const point=checkpointFor(list);return point&&!point.done&&list.items.some(i=>i.id===point.itemId&&same(i))};
+  const inLists=lists.filter(l=>l.items.some(same)),selected=selectedList();
+  if(selected?.id==='preview-'+item.id&&savedIn(selected))return start(selected);
+  // Keep each list's progress separate. Prefer the selected list, then a list with a bookmark.
+  const found=inLists.find(l=>l.id===selected?.id)||inLists.find(savedIn)||inLists[0];
+  if(found){
+   if(savedIn(found))return start(found);
+   const track=found.items.find(same),progress=found.progress?.[track.id],p=Number(progress?.position);
+   const at=!progress?.completed&&Number.isFinite(p)&&p>=0&&(!progress?.duration||p<progress.duration-.025)?p:0;
+   return start(found,{itemId:track.id,at});
+  }
   const list={id:'preview-'+item.id,name:'ملفاتي',minutes:720,start:'05:00',items:[{id:item.id,type:item.type,libraryId:item.id,videoId:item.videoId,mime:item.mime,title:item.name}]};
   return start(list);
  }
