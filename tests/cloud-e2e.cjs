@@ -31,7 +31,7 @@ async function waitFor(fn){for(let n=0;n<300;n++){if(await fn())return;await sle
   const cookieA=await session(env,'owner-a-12345'),cookieB=await session(env,'owner-b-12345');
   async function device(cookie){const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await c.addCookies([{name:'raja_session',value:cookie.split('=').slice(1).join('='),url:base}]);const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());return {c,p}}
   const first=await device(cookieA);await first.p.goto(base);await first.p.locator('#recorderMenu').click();
-  await first.p.locator('#lessonName').fill('قائمة بين الأجهزة');await first.p.locator('#lessonCreate button').click();
+  await first.p.locator('#lessonNewList').click();await first.p.locator('#lessonName').fill('قائمة بين الأجهزة');await first.p.locator('#lessonCreate button[type=submit]').click();
   await first.p.locator('.lesson-list summary').click();await first.p.locator('.lesson-list input[type=file]').setInputFiles({name:'درس مشترك.mp3',mimeType:'',buffer:tone});
   await waitFor(()=>db.prepare("SELECT count(*) n FROM raja_cloud_files WHERE subject='owner-a-12345' AND status='ready'").get().n===1);
   await waitFor(()=>{const row=db.prepare("SELECT data FROM raja_sync WHERE subject='owner-a-12345'").get();return row&&JSON.parse(row.data).lessons[0]?.items.length===1});
@@ -60,7 +60,7 @@ async function waitFor(fn){for(let n=0;n<300;n++){if(await fn())return;await sle
   await second.p.evaluate(()=>window.rajaCloudSync.sync());await waitFor(async()=>!(await second.p.evaluate(()=>window.rajaLibrary.items())).some(x=>x.id===id));
   // Existing anonymous data is imported only through the explicit account action.
   const guestContext=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),guest=await guestContext.newPage();guest.on('dialog',d=>d.accept());guest.on('pageerror',e=>errors.push(e.message));
-  await guest.goto(base);await guest.locator('#recorderMenu').click();await guest.locator('#lessonName').fill('مكتبة الضيف السابقة');await guest.locator('#lessonCreate button').click();await guest.locator('.lesson-list summary').click();
+  await guest.goto(base);await guest.locator('#recorderMenu').click();await guest.locator('#lessonNewList').click();await guest.locator('#lessonName').fill('مكتبة الضيف السابقة');await guest.locator('#lessonCreate button[type=submit]').click();await guest.locator('.lesson-list summary').click();
   await guest.locator('.lesson-list input[type=file]').setInputFiles({name:'ملف الضيف.mp3',mimeType:'audio/mpeg',buffer:tone});await guest.locator('.lesson-row').waitFor();
   await guestContext.addCookies([{name:'raja_session',value:cookieA.split('=').slice(1).join('='),url:base}]);await guest.reload();await guest.locator('#recorderMenu').click();await guest.getByRole('button',{name:'ملفاتي',exact:true}).click();
   assert.equal(await guest.locator('#localItems').getByText('ملف الضيف.mp3',{exact:true}).count(),0);

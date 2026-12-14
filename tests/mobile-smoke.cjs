@@ -177,6 +177,7 @@ async function main() {
   await page.locator('[data-tab-button="files"]').click();
   await page.locator('#localSearch').fill('raja-');
   assert.ok((await page.locator('#localItems').innerText()).includes('mp4'));
+  await page.locator('[data-tab-button="search"]').click();
   await page.locator('[data-tab-button="downloads"]').click();
   assert.ok((await page.locator('#recentDownloads').innerText()).includes('MP4'));
   assert.ok((await page.locator('#recentDownloads').innerText()).includes('MP3'));

@@ -114,3 +114,20 @@ input[type=range]{accent-color:var(--raja-burgundy)}
 #lessonLists .lesson-manage-compact:not([open]){margin-bottom:0}
 #lessonLists .lesson-manage-compact .lesson-parts{margin:7px 0}
 @media(max-width:600px){#lessonLists .lesson-list{padding:11px 12px;margin:7px 0}#lessonLists .lesson-card-actions .lesson-primary{min-width:100px}}
+
+/* Playlist-first management stays within the existing paper-and-olive palette. */
+#organizerSection #lessonLibrary{padding:0;margin:0;border:0;background:transparent}
+#organizerSection .lesson-library-heading,.management-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
+#organizerSection .lesson-library-heading h1,.management-panel-heading h1{margin:0}
+#organizerSection .lesson-new-cta,.management-panel-heading button{min-height:44px;white-space:nowrap;padding:7px 12px}
+#lessonCreatePanel{margin:0 0 12px;padding:12px;border-style:solid;background:var(--panel)}
+.lesson-create-actions{display:flex;gap:8px;flex-wrap:wrap}
+.lesson-create-actions>button{flex:1}
+#lessonStatus:empty{display:none}
+#lessonLists .lesson-card-actions button{min-height:44px}
+#organizerSection .lesson-help{margin:12px 0}
+#manageContent>.recorder-footer{margin-top:18px;border-top:1px solid var(--line);padding:12px 0}
+@media(max-width:380px){
+ #organizerSection .lesson-library-heading h1,.management-panel-heading h1{font-size:17px}
+ #organizerSection .lesson-new-cta,.management-panel-heading button{font-size:11px;padding-inline:9px}
+}

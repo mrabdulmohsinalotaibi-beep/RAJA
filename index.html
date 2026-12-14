@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#626A39"><link rel="manifest" href="/manifest.webmanifest?v=30"><link rel="icon" href="/icon.svg?v=30" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/raja-logo.jpeg?v=30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="رَجْع"><title>رَجْع | RAJA</title><link rel="stylesheet" href="/recorder.css?v=33"></head><body><main>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#626A39"><link rel="manifest" href="/manifest.webmanifest?v=30"><link rel="icon" href="/icon.svg?v=30" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/raja-logo.jpeg?v=30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="رَجْع"><title>رَجْع | RAJA</title><link rel="stylesheet" href="/recorder.css?v=38"></head><body><main>
 <header class="raja-top"><a class="raja-brand" href="/" aria-label="رَجْع الرئيسية"><img class="raja-logo" src="/assets/raja-logo.jpeg?v=30" width="46" height="46" alt="رَجْع"><span class="brand-copy"><strong>رَجْع</strong><small>RAJA</small></span></a><button id="recorderMenu" class="recorder-menu" type="button" aria-label="القوائم والتحميل والحساب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6"/></svg></button><button id="recorderBack" class="recorder-back" type="button" aria-label="العودة إلى المسجل" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7M17 12H3"/></svg></button></header>
 <p id="siteAnnouncement" role="status" class="raja-tip" hidden></p>
 <section id="recorderScreen" aria-label="المسجل">
@@ -19,9 +19,9 @@
 <p id="recorderPlayLabel" class="recorder-play-label">أضف أول درس</p><div class="recorder-replay"><button type="button" id="recorderReplay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12l-3-3m3 3-3 3M20 16H8l3 3m-3-3 3-3"/></svg><span id="recorderReplayLabel">إعادة الجزء</span></button><select id="recorderRepeat" aria-label="تكرار الجزء"><option value="0">بدون تكرار</option><option value="2">مرتين</option><option value="3">ثلاث مرات</option><option value="-1">تكرار مستمر</option></select></div>
 <div class="recorder-summary"><div><span id="recorderTargetLabel">مدة الجزء</span><strong id="recorderDaily">استماع مفتوح</strong></div><div><span id="recorderTimeLabel">مدة القائمة</span><strong id="recorderDayStart">٥:٠٠ صباحًا</strong></div><div><span>وضع التشغيل</span><strong id="recorderMode">أجزاء متصلة</strong></div></div><div id="recorderGoal" class="recorder-goal" hidden><span id="recorderGoalText"></span><progress id="recorderGoalProgress" max="100" value="0" aria-label="تحقيق الهدف اليومي"></progress></div><p id="recorderMessage" role="status" aria-live="polite"></p>
 </section>
-<section id="managementScreen" hidden aria-label="إدارة المكتبة والحساب"><nav class="management-tabs" aria-label="إدارة رجع"><button type="button" data-tab-button="organizer">القوائم</button><button type="button" data-tab-button="search">التحميل</button><button type="button" data-tab-button="settings">حسابي</button></nav><div id="manageContent"><div class="management-tools"><button type="button" data-tab-button="files">ملفاتي</button><button type="button" data-tab-button="downloads">سجل التنزيلات</button></div>
+<section id="managementScreen" hidden aria-label="إدارة المكتبة والحساب"><nav class="management-tabs" aria-label="إدارة رجع"><button type="button" data-tab-button="organizer">القوائم</button><button type="button" data-tab-button="files">ملفاتي</button><button type="button" data-tab-button="search">التحميل</button><button type="button" data-tab-button="settings">حسابي</button></nav><div id="manageContent">
 <section class="raja-panel" data-tab-panel="search">
-<h1 class="raja-heading">التحميل من رابط</h1>
+<div class="management-panel-heading"><h1 class="raja-heading">التحميل من رابط</h1><button type="button" class="org-btn" data-tab-button="downloads">سجل التنزيلات</button></div>
 <div class="search-primary">
 <button id="check" type="button" class="search-submit" aria-label="عرض صيغ التحميل" title="عرض صيغ التحميل"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13m0 0 5-5m-5 5-5-5M4 20h16"/></svg></button>
 <input id="url" type="url" placeholder="رابط YouTube أو Instagram أو TikTok" aria-label="أدخل رابط تحميل الفيديو" autocomplete="url" autocapitalize="off" spellcheck="false">
@@ -70,7 +70,7 @@
 <p class="raja-tip">التحميل المباشر لبعض روابط YouTube يعتمد على سماح المصدر بإتاحة الوسائط. في الآيفون قد تختار «حفظ في الملفات» بعد التنزيل. لا يحتفظ رَجْع بملفاتك على الخادم بصورة دائمة.</p>
 </section>
 <section class="raja-panel" data-tab-panel="downloads" hidden>
-<h1 class="raja-section-title">التنزيلات</h1><p class="raja-section-intro">سجل الطلبات التي أرسلتها للتنزيل على هذا الجهاز. لمعرفة ما اكتمل حفظه افتح «التنزيلات» في Safari أو تطبيق الملفات.</p>
+<div class="management-panel-heading"><h1 class="raja-section-title">سجل التنزيلات</h1><button type="button" class="org-btn" data-tab-link="search">العودة للتحميل</button></div><p class="raja-section-intro">سجل الطلبات التي أرسلتها للتنزيل على هذا الجهاز. لمعرفة ما اكتمل حفظه افتح «التنزيلات» في Safari أو تطبيق الملفات.</p>
 <div class="line" style="justify-content:space-between"><small id="recentDownloadsCount"></small><button type="button" class="quiet-btn" id="clearDownloads">مسح السجل</button></div><div id="recentDownloads"></div>
 <p class="raja-tip">هذا السجل لا يتحقق من اكتمال تنزيل الملف؛ نظام الجهاز هو الذي يدير التنزيلات الفعلية.</p>
 </section>
@@ -86,18 +86,16 @@
 <small>روابط YouTube المحفوظة كاختصار ليست ملفات فيديو. المقاطع المحفوظة محليًا لا تنتقل بين الأجهزة، ومسح بيانات المتصفح قد يحذفها نهائيًا؛ احتفظ بنسخة من الملفات المهمة.</small></div>
 </section>
 <section class="raja-panel" data-tab-panel="organizer" hidden id="organizerSection">
-<h1 class="raja-section-title">مكتبتك الصوتية</h1>
-<p class="raja-section-intro">اختر قائمتك وكمّل من حيث توقفت.</p>
-<section class="card" id="lessonLibrary">
-<h2>قوائم الاستماع</h2>
-<p class="raja-tip">اجمع ملفاتك في قائمة، واختر مدة الجزء مثل 30 دقيقة. يتصل الاستماع بين الملفات داخل كل جزء، وتُحفظ متابعتك فيه. يمكنك إعادة أي جزء أو الانتقال لغيره.</p><div class="lesson-library-heading"><h3>قوائمك</h3><button type="button" id="lessonNewList" class="org-btn">إضافة قائمة جديدة</button></div><p id="lessonListCount" class="raja-tip"></p><details id="lessonCreatePanel" open><summary>اسم القائمة وإضافة المقاطع</summary><form id="lessonCreate" class="lesson-form" aria-label="إنشاء قائمة دروس جديدة">
+<section id="lessonLibrary" aria-labelledby="lessonLibraryTitle">
+<div class="lesson-library-heading"><h1 id="lessonLibraryTitle" class="raja-section-title">قوائم الاستماع</h1><button type="button" id="lessonNewList" class="lesson-new-cta" aria-controls="lessonCreatePanel" aria-expanded="false">＋ قائمة جديدة</button></div>
+<div id="lessonCreatePanel" hidden><form id="lessonCreate" class="lesson-form" aria-label="إنشاء قائمة دروس جديدة">
 <label>اسم القائمة<input id="lessonName" required maxlength="100" placeholder="مثل: دروس التفسير"></label>
 <label>مدة الجزء بالدقائق (0 = الملفات الأصلية)<input id="lessonPartMinutes" required type="number" min="0" max="720" value="30"></label><label>هدف يومي اختياري (0 = مفتوح)<input id="lessonMinutes" required type="number" min="0" max="720" value="0"></label>
 <input id="lessonStart" type="hidden" value="05:00"><label class="wide">المقاطع (اختياري)<input id="lessonFiles" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.mp4,.m4v,.mov,.webm" multiple><small>اختر عدة ملفات؛ تُرتّب تلقائيًا بالأسماء.</small></label>
-<button type="submit">إنشاء القائمة</button></form></details>
+<div class="wide lesson-create-actions"><button type="submit">إنشاء القائمة</button><button type="button" class="org-btn" id="lessonCancelList">إلغاء</button></div></form></div>
 <p id="lessonStatus" role="status" aria-live="polite"></p>
 <div id="lessonLists"></div>
-<p class="raja-tip">تبقى القوائم والملفات وتقدم الاستماع على هذا الجهاز فقط حتى لو دخلت بالحساب نفسه من جهاز آخر. الصوت يدعم أزرار شاشة القفل حيث يسمح الجهاز والمتصفح؛ إغلاق التطبيق بالقوة يوقفه. روابط YouTube تعمل في مشغله المرئي ولا تدعم الاستماع بالخلفية هنا.</p>
+<details class="raja-advanced lesson-help"><summary>عن القوائم وحفظ التقدم</summary><p class="raja-tip">أضف ملفاتك واختر مدة الجزء. تبقى القوائم والملفات ومواضع الاستماع على هذا الجهاز. تشغيل الصوت عند قفل الشاشة يعتمد على الجهاز والمتصفح، ولا يشمل روابط YouTube.</p><p id="lessonListCount" class="raja-tip"></p></details>
 </section>
 <details class="raja-advanced" id="youtubeOrganizer"><summary>المفضلة وقوائم YouTube والأجزاء الزمنية</summary><p id="organizerStatus" role="status" aria-live="polite"></p><p id="organizerCount"></p><p class="raja-tip">المفضلة وقوائم YouTube محفوظة في هذا الجهاز فقط ولا تُزامن مع الأجهزة الأخرى.</p>
 <section class="card">
@@ -138,7 +136,7 @@
 </section>
 </div></section>
 <aside id="siteAds" class="raja-ads" aria-label="إعلانات رَجْع" hidden><div id="siteAdContent"></div><div id="siteAdNav" hidden><button id="siteAdPrevious" type="button" aria-label="الإعلان السابق">‹</button><span id="siteAdCount"></span><button id="siteAdNext" type="button" aria-label="الإعلان التالي">›</button></div></aside>
-<footer class="recorder-footer"><div class="footer-credit"><span>© <span id="copyrightYear">٢٠٢٦</span> رَجْع · جميع الحقوق محفوظة</span><span aria-hidden="true">·</span><strong dir="ltr">Abdulmo7sin</strong></div><p><button type="button" data-legal="privacy">الخصوصية</button> · <button type="button" data-legal="terms">شروط الاستخدام</button></p></footer>
+<footer id="rajaFooter" class="recorder-footer"><div class="footer-credit"><span>© <span id="copyrightYear">٢٠٢٦</span> رَجْع · جميع الحقوق محفوظة</span><span aria-hidden="true">·</span><strong dir="ltr">Abdulmo7sin</strong></div><p><button type="button" data-legal="privacy">الخصوصية</button> · <button type="button" data-legal="terms">شروط الاستخدام</button></p></footer>
 </main>
 <dialog id="duplicateDialog" aria-labelledby="duplicateTitle" aria-describedby="duplicateDescription"><h2 id="duplicateTitle">هذا الملف موجود بالفعل</h2><p id="duplicateDescription"></p><label class="duplicate-apply"><input id="duplicateApplyAll" type="checkbox"> نفس القرار لباقي المكررات في هذه الإضافة</label><div class="org-actions"><button id="duplicateSkip" type="button">تخطي المكرر</button><button id="duplicateAdd" type="button" class="org-btn">إضافته مجددًا</button></div><small>الفحص بالمحتوى، ولا تُحذف النسخة السابقة.</small></dialog>
 <dialog id="legalDialog" aria-labelledby="legalTitle"><h2 id="legalTitle"></h2><div id="legalContent"></div><button type="button" id="legalClose">إغلاق</button></dialog>
@@ -170,4 +168,4 @@ $('form').onsubmit=e=>{e.preventDefault();let u;try{u=new URL($('media').value);
 $('clear').onclick=()=>{if(confirm('مسح الجدولة المحلية؟')){localStorage.removeItem(key);v.removeAttribute('src');v.load();$('featured').textContent='لم يُضف مقطع اليوم بعد.';refresh()}};refresh();
 
 window.rajaLoadMedia=load;window.rajaOpenYoutube=openYouTube;window.rajaYoutubeId=youtubeId;
-</script><script src="/site-config.js?v=30" defer></script><script src="/auth-client.js?v=30" defer></script><script src="/password-client.js?v=30" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/library.js?v=30" defer></script><script src="/format-picker.js?v=36" defer></script><script src="/app-shell.js?v=30" defer></script><script src="/organizer.js?v=30" defer></script><script src="/lesson-core.js?v=30" defer></script><script src="/lessons.js?v=37" defer></script><script src="/recorder.js?v=37" defer></script></body></html>
+</script><script src="/site-config.js?v=30" defer></script><script src="/auth-client.js?v=30" defer></script><script src="/password-client.js?v=30" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/library.js?v=30" defer></script><script src="/format-picker.js?v=36" defer></script><script src="/app-shell.js?v=38" defer></script><script src="/organizer.js?v=30" defer></script><script src="/lesson-core.js?v=30" defer></script><script src="/lessons.js?v=38" defer></script><script src="/recorder.js?v=38" defer></script></body></html>

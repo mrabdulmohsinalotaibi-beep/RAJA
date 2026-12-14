@@ -68,7 +68,7 @@ function capturePosition(){
 }
 const uid=()=>crypto.randomUUID();
 const fmt=n=>{n=Math.max(0,Math.floor(n||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
-const tell=(text,bad=false)=>{const el=$('lessonStatus');el.textContent=text;el.style.color=bad?'#9c363d':'#31634d'};
+const tell=(text,bad=false,playback=false)=>{const el=$('lessonStatus');el.textContent=text;if(el.dataset)el.dataset.playback=String(playback);el.style.color=bad?'#9c363d':'#31634d'};
 function save(notify=true){
  if(!scope)return false;
  try{capturePosition();localStorage.setItem(scope,JSON.stringify(lists));localStorage.setItem(scope+':positions',JSON.stringify(checkpoints));if(notify)window.dispatchEvent(new Event('raja-lessons-change'));return true}
@@ -98,7 +98,7 @@ function selectList(id){
  const list=lists.find(l=>l.id===id);if(!list)return;
  stop();selectedId=id;
  try{localStorage.setItem(scope+':selected',id)}catch{}
- render();tell('تم اختيار '+list.name+'؛ اضغط تشغيل للمتابعة.');
+ render();tell('تم اختيار '+list.name+'؛ اضغط تشغيل للمتابعة.',false,true);
  if(partMinutes(list)&&list.items.length&&!planFor(list))void prepareParts(list).catch(e=>tell(e.message,true));
 }
 const parseTime=value=>{
@@ -196,16 +196,27 @@ function render(){
   const plan=planFor(list);
   const day=listeningDay(list),saved=checkpointFor(list),current=list.items.find(i=>i.id===(saved?.itemId||list.cursor?.id));
   const missing=list.items.filter(item=>item.type==='file'&&!availableIds.has(item.libraryId));
-  desc.textContent=list.items.length+' مقاطع · '+(goal(list)?'هدف '+goal(list)+' دقيقة · '+(day.listened>=goal(list)*60?'أكملت هدف اليوم ✓':'استمعت اليوم '+fmt(day.listened)):'استماع مفتوح');
-  const where=document.createElement('p');where.className='lesson-where';where.textContent=current?'وصلت إلى المقطع '+(list.items.indexOf(current)+1)+': '+current.title+' · عند '+fmt(saved?.position??list.cursor?.offset):'اختر مقطعًا أو ابدأ الاستماع';
-  if(current){where.textContent='وصلت إلى المقطع '+(list.items.indexOf(current)+1);const title=document.createElement('strong');title.className='lesson-last-title';title.dir='auto';title.textContent=current.title;const at=document.createElement('span');at.textContent='توقفت عند \u2066'+fmt(saved?.position??list.cursor?.offset)+'\u2069';where.append(title,at)}
-  if(plan){const p=partPoint(list,plan,current?.id||list.items[0]?.id,saved?.position??list.cursor?.offset??0);desc.textContent=list.items.length+' ملفات أصلية · '+plan.count+' أجزاء · مدة الجزء '+partMinutes(list)+' دقيقة';where.textContent='وصلت إلى الجزء '+(p.index+1)+' من '+plan.count;const at=document.createElement('span');at.textContent='توقفت عند \u2066'+fmt(p.position)+' / '+fmt(p.duration)+'\u2069';where.append(at)}
-  box.append(desc,where);
+  const next=current||list.items[0],unavailable=!!next&&missing.includes(next);
+  const position=saved?.position??list.cursor?.offset??0;
+  const resumable=!!(current&&!unavailable&&!saved?.done&&(saved||position>0||current!==list.items[0]));
+  const part=plan&&next?partPoint(list,plan,next.id,position):null;
+  desc.textContent=!next?'ما أضفت مقاطع لهذه القائمة بعد.':list.items.length+' مقاطع'+(plan?' · '+plan.count+' أجزاء':'')+(goal(list)?' · '+(day.listened>=goal(list)*60?'أكملت هدف اليوم ✓':'استمعت اليوم '+fmt(day.listened)):'');
+  box.append(desc);
+  if(resumable||unavailable||saved?.done){
+   const where=document.createElement('p');where.className='lesson-where';
+   where.textContent=unavailable?'ملف «'+next.title+'» غير موجود هنا.':saved?.done?(part?'اكتمل هذا الجزء.':'اكتملت القائمة.'):part?'الجزء '+(part.index+1)+' · '+current.title:current.title;
+   box.append(where);
+  }
   const morePanel=document.createElement('details');morePanel.className='lesson-manage-compact';
-  const moreTitle=document.createElement('summary');moreTitle.textContent='إدارة القائمة · الأجزاء والملفات والإعدادات';morePanel.append(moreTitle);
+  const moreTitle=document.createElement('summary');moreTitle.textContent='إدارة القائمة';morePanel.append(moreTitle);
   const controls=document.createElement('div');controls.className='org-actions lesson-card-actions';
-  const play=button(saved?'متابعة':'تشغيل القائمة',()=>start(list));play.className+=' lesson-primary';play.disabled=!list.items.length||missing.length===list.items.length;
-  controls.append(play);if(partMinutes(list)&&!plan&&list.items.length)controls.append(button('تجهيز الأجزاء',()=>prepareParts(list)));box.append(controls);morePanel.append(today.form);
+  const action=!next?'أضف مقاطع':unavailable?'راجع الملفات':saved?.done?(part?'إعادة الجزء':'إعادة المقطع'):resumable?'كمّل من '+fmt(part?.position??position):'تشغيل القائمة';
+  const play=button(action,()=>{
+   if(!next||unavailable){morePanel.open=true;const target=unavailable?tracks:add;target.open=true;target.scrollIntoView({block:'nearest'});target.querySelector(unavailable?'summary':'input')?.focus();return}
+   return start(list);
+  });play.className+=' lesson-primary';
+  if(partMinutes(list)&&!plan&&list.items.length&&!unavailable)morePanel.append(button('تجهيز الأجزاء',()=>prepareParts(list)));
+  controls.append(play);box.append(controls);morePanel.append(today.form);
   if(plan)morePanel.append(renderParts(list,plan));
   const options=document.createElement('details');options.className='lesson-options';const optionTitle=document.createElement('summary');optionTitle.textContent='⋯ خيارات القائمة';options.append(optionTitle);
   const edit=button('تغيير موضع الاستماع',()=>today.open());edit.disabled=!list.items.length;
@@ -471,7 +482,7 @@ async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPar
  window.rajaRecorderHome?.();$('lessonNow').hidden=false;
  $('player').pause();$('youtube').removeAttribute('src');
  const display=plan?partPoint(list,plan,item.id,offset,chosenPart):null;
- tell(display?'الجزء '+(chosenPart+1)+' من '+plan.count+' · '+fmt(display.position)+' / '+fmt(display.duration):offset?'متابعة من '+fmt(offset):'استماع مفتوح · اختر المقاطع وتنقّل بحرية.');
+ tell(display?'الجزء '+(chosenPart+1)+' من '+plan.count+' · '+fmt(display.position)+' / '+fmt(display.duration):offset?'متابعة من '+fmt(offset):'استماع مفتوح · اختر المقاطع وتنقّل بحرية.',false,true);
  try{await openItem(item,0,offset)}catch(e){fail(e)}
 }
 
@@ -591,7 +602,7 @@ window.rajaLessons={
  setRepeat(value){const list=active?.list||selectedList();if(!list)return;const n=Number(value);if(![0,2,3,-1].includes(n))return;list.repeatMode=n;if(active)active.repeatIteration=1;save();if(active)installSession(active.item);tell(n===0?'التكرار متوقف.':n===-1?'تكرار مستمر؛ يمكنك الإيقاف المؤقت في أي وقت أو إلغاء التكرار.':'سيُشغّل الجزء '+n+' مرات إجمالًا.');},
  prepareParts:id=>{const list=lists.find(l=>l.id===id);if(list)return prepareParts(list)},
  playPart:(id,index)=>{const list=lists.find(l=>l.id===id);if(list)return start(list,{partIndex:index})},
- refreshLists(){tick();save(false);render()},
+ refreshLists(clearPlayback=false){tick();save(false);const status=$('lessonStatus');if(clearPlayback&&status.dataset?.playback==='true')tell('');render()},
  importLocalLists:mergeLocalLists,
  state(){
   const list=active?.list||selectedList();
@@ -644,7 +655,7 @@ $('lessonCreate').onsubmit=async e=>{
  const created={id:uid(),name,partMinutes:partSize,minutes:minutes||30,goalMinutes:minutes,openListeningVersion:23,start,items:[],cursor:null,day:null};lists.push(created);
  if(!active){selectedId=created.id;try{localStorage.setItem(scope+':selected',selectedId)}catch{}}
  if(save()){
-  const chosen=[...($('lessonFiles')?.files||[])];$('lessonName').value='';if($('lessonCreatePanel'))$('lessonCreatePanel').open=false;render();
+  const chosen=[...($('lessonFiles')?.files||[])];$('lessonName').value='';window.rajaShowListForm?.(false);render();
   if(chosen.length){try{const result=await window.rajaLibrary.importFiles(chosen.slice(0,500).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})),{onProgress:message=>tell(message)});for(const i of result.items.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})))created.items.push({id:uid(),type:'file',libraryId:i.id,mime:i.mime,title:i.name});save();render();if(partMinutes(created))await prepareParts(created);tell('أُنشئت القائمة وأُضيفت '+result.items.length+' مقاطع. '+(result.skipped?'تم تخطي '+result.skipped+' ملفات مكررة. ':'')+result.errors.join(' '),!!result.errors.length)}catch(e){tell(e.message,true)}finally{$('lessonFiles').value=''}}
   else tell('أُنشئت القائمة. أضف المقاطع أو اخترها من ملفاتي.');
  }
@@ -671,7 +682,7 @@ window.rajaLessonsReady=(async()=>{
  try{selectedId=localStorage.getItem(scope+':selected')||'';const stored=JSON.parse(localStorage.getItem(scope+':positions')||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))checkpoints=stored}catch{}
  try{const stored=JSON.parse(localStorage.getItem(scope)||'[]');if(Array.isArray(stored))lists=stored}catch{tell('تعذر قراءة القوائم السابقة.',true)}
  for(const list of lists){if(!Number.isFinite(list.partMinutes))list.partMinutes=30;if(!Number.isFinite(list.goalMinutes))list.goalMinutes=0;list.progress||={};const saved=checkpointFor(list);if(list.openListeningVersion!==23){if(saved)saved.done=false;list.openListeningVersion=23;}if(saved)list.progress[saved.itemId]||={position:saved.position,duration:saved.duration||0,completed:!!saved.done};}
- bindLessonBackup();await reloadLibrary();const chosen=selectedList();if(chosen?.items.length&&partMinutes(chosen)&&!planFor(chosen))void prepareParts(chosen).catch(e=>tell(e.message,true));if($('lessonCreatePanel'))$('lessonCreatePanel').open=!lists.length;
+ bindLessonBackup();await reloadLibrary();const chosen=selectedList();if(chosen?.items.length&&partMinutes(chosen)&&!planFor(chosen))void prepareParts(chosen).catch(e=>tell(e.message,true));
  const importButton=$('importGuestLibrary');
  if(auth?.user?.id&&importButton){
   importButton.hidden=false;
