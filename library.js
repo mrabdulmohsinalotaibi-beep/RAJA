@@ -128,9 +128,9 @@ function button(label,callback,danger=false){
   b.addEventListener('click',async()=>{b.disabled=true;try{await callback();}catch(e){say(e.message||'تعذرت العملية',true);}finally{b.disabled=false;}});
   return b;
 }
-async function showItem(item,{inline=false}={}){
+async function showItem(item,{inline=false,restart=false}={}){
   await window.rajaLessonsReady;
-  if(window.rajaLessons){await window.rajaLessons.playLibraryItem(item,{inline});return}
+  if(window.rajaLessons){await window.rajaLessons.playLibraryItem(item,{inline,restart});return}
   if(item.type==='youtube'){
     window.rajaShowPlayer?.();
     window.rajaOpenYoutube(item.videoId);
@@ -212,14 +212,14 @@ $('libraryPlaylistForm').onsubmit=async e=>{
  }catch(error){$('libraryPlaylistStatus').textContent=error.message||'تعذرت الإضافة.'}
  finally{submit.disabled=false;}
 };
-let selectionMode=false,visibleItems=[],playbackItems=[],refreshVersion=0,bulkBusy=false;
+let selectionMode=false,visibleItems=[],refreshVersion=0,bulkBusy=false;
 let pickingRange=false,rangeStart=null;
 const selected=new Set(),numbers=new Intl.NumberFormat('ar-SA');
 function selectedItems(){return visibleItems.filter(item=>selected.has(item.id))}
-function libraryNeighbor(id,step){const i=playbackItems.findIndex(item=>item.id===id);return i<0?null:playbackItems[i+step]||null}
+function libraryNeighbor(id,step){const i=visibleItems.findIndex(item=>item.id===id);return i<0?null:visibleItems[i+step]||null}
 window.rajaLibraryPlayerNavigation={
  can:(id,step)=>Boolean(libraryNeighbor(id,step)),
- play:(id,step)=>{const item=libraryNeighbor(id,step);if(item)void showItem(item,{inline:true}).catch(e=>say(e.message||'تعذّر تشغيل المقطع',true))}
+ play:async(id,step)=>{const item=libraryNeighbor(id,step);if(item)await showItem(item,{inline:true,restart:true})}
 };
 function selectionUI(){
  const count=selected.size,all=visibleItems.length>0&&count===visibleItems.length,root=$('localItems');
@@ -336,7 +336,7 @@ async function refresh(){
   const version=++refreshVersion,items=(await localItems()).sort((a,b)=>b.at-a.at);
   if(version!==refreshVersion)return;
   const query=$('localSearch').value.trim().toLowerCase();
-  playbackItems=items.filter(x=>x.name.toLowerCase().includes(query));
+  const playbackItems=items.filter(x=>x.name.toLowerCase().includes(query));
   const mode=sortSelect.value,durationMode=mediaCore.durationSort(mode);
   const pending=durationMode?playbackItems.filter(item=>item.type==='file'&&!measuredDurations.has(item.id)).map(item=>item.id):[];
   const filtered=mediaCore.sortMedia(playbackItems,mode,{duration:item=>knownDuration(item.id)});
