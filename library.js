@@ -143,13 +143,42 @@ async function showItem(item,{inline=false}={}){
   }
   $('player').scrollIntoView({behavior:'smooth',block:'center'});
 }
+const exportDialog=$('libraryExportDialog'), exportShare=$('libraryExportShare');
+let exportFile=null;
+$('libraryExportClose').onclick=()=>exportDialog.close();
+exportDialog.onclose=()=>{if(!exportDialog.open)exportFile=null};
+exportShare.onclick=async()=>{
+  const file=exportFile;
+  if(!file||exportShare.disabled)return;
+  exportShare.disabled=true;
+  try{
+    // Invoke the native sheet in a new tap, after the IndexedDB read has completed.
+    await navigator.share({files:[file]});
+    if(exportFile===file)$('libraryExportStatus').textContent='تأكد من ظهور النسخة في تطبيق «الملفات» إذا اخترت الحفظ فيه.';
+  }catch(error){
+    if(error?.name!=='AbortError'&&exportFile===file)$('libraryExportStatus').textContent='تعذر فتح خيارات المشاركة. استخدم «تنزيل نسخة».';
+  }finally{exportShare.disabled=false}
+};
+$('libraryExportDownload').onclick=()=>{
+  if(!exportFile)return;
+  const u=URL.createObjectURL(exportFile),a=document.createElement('a');
+  a.href=u;a.download=exportFile.name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),60000);
+  $('libraryExportStatus').textContent='أُرسلت النسخة للتنزيل. افتح «الملفات» وانقلها من التنزيلات إلى مجلد رَجْع.';
+};
 async function exportItem(item){
   const stored=await read('blobs',item.id);
   if(!stored?.blob)throw Error('الملف غير محفوظ على هذا الجهاز. أعد إضافته من ملفات جهازك.');
-  const u=URL.createObjectURL(stored.blob),a=document.createElement('a');
-  a.href=u;a.download=item.name;document.body.append(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(u),60000);
-  say('أُرسل الملف إلى التنزيلات. على الآيفون قد تحتاج اختيار «حفظ في الملفات».');
+  const name=String(item.name||'media').replace(/[\/\\]/g,'_');
+  const file=new File([stored.blob],name,{type:stored.blob.type||item.mime});
+  let shareable=false;
+  try{shareable=typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})===true}catch{}
+  exportFile=file;
+  exportShare.hidden=!shareable;
+  $('libraryExportName').textContent=file.name;
+  $('libraryExportHint').textContent=shareable?'اختر «حفظ في الملفات» ثم «على الـ iPhone». أنشئ مجلد «رَجْع» أول مرة، واختره لحفظ النسخة.':'نزّل النسخة ثم انقلها إلى مجلد «رَجْع» في تطبيق «الملفات».';
+  $('libraryExportStatus').textContent='';
+  if(!exportDialog.open)exportDialog.showModal();
 }
 let playlistItems=[];
 function choosePlaylist(items){
