@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#626A39"><link rel="manifest" href="/manifest.webmanifest?v=30"><link rel="icon" href="/icon.svg?v=30" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/raja-logo.jpeg?v=30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="رَجْع"><title>رَجْع | RAJA</title><link rel="stylesheet" href="/recorder.css?v=41"></head><body><main>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#626A39"><link rel="manifest" href="/manifest.webmanifest?v=30"><link rel="icon" href="/icon.svg?v=30" type="image/svg+xml"><link rel="apple-touch-icon" href="/assets/raja-logo.jpeg?v=30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="رَجْع"><title>رَجْع | RAJA</title><link rel="stylesheet" href="/recorder.css?v=42"></head><body><main>
 <header class="raja-top"><a class="raja-brand" href="/" aria-label="رَجْع الرئيسية"><img class="raja-logo" src="/assets/raja-logo.jpeg?v=30" width="46" height="46" alt="رَجْع"><span class="brand-copy"><strong>رَجْع</strong><small>RAJA</small></span></a><button id="recorderMenu" class="recorder-menu" type="button" aria-label="القوائم والتحميل والحساب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6"/></svg></button><button id="recorderBack" class="recorder-back" type="button" aria-label="العودة إلى المسجل" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7M17 12H3"/></svg></button></header>
 <p id="siteAnnouncement" role="status" class="raja-tip" hidden></p>
 <section id="recorderScreen" class="recorder-empty" aria-label="المسجل">
@@ -132,7 +132,19 @@
 <p id="count"></p><button id="clear" type="button" class="lib-btn">مسح الجدولة المحلية</button>
 </details></details>
 </section>
-</div></section>
+</div>
+<section id="libraryPlaybackDock" aria-label="مشغّل ملفاتي" hidden>
+<div id="libraryPlaybackVisual"></div>
+<div class="library-dock-heading"><strong id="libraryDockTitle" dir="auto"></strong><button type="button" id="libraryDockStop" class="org-btn" aria-label="إغلاق مشغّل ملفاتي">×</button></div>
+<div class="library-dock-time" dir="ltr"><span id="libraryDockElapsed">00:00</span><input type="range" id="libraryDockSeek" min="0" max="1" step="0.1" value="0" aria-label="موضع المقطع"><span id="libraryDockDuration">00:00</span></div>
+<div class="library-dock-buttons">
+<button type="button" id="libraryDockPrevious" aria-label="المقطع السابق من ملفاتي"><span aria-hidden="true">⏮</span></button>
+<button type="button" id="libraryDockBack10" aria-label="رجوع عشر ثوانٍ"><span aria-hidden="true">−10</span></button>
+<button type="button" id="libraryDockPlay" class="library-dock-play" aria-label="تشغيل"><span aria-hidden="true">▶</span></button>
+<button type="button" id="libraryDockForward10" aria-label="تقديم عشر ثوانٍ"><span aria-hidden="true">+10</span></button>
+<button type="button" id="libraryDockNext" aria-label="المقطع التالي من ملفاتي"><span aria-hidden="true">⏭</span></button>
+</div><p id="libraryDockMessage" role="status"></p>
+</section></section>
 <aside id="siteAds" class="raja-ads" aria-label="إعلانات رَجْع" hidden><div id="siteAdContent"></div><div id="siteAdNav" hidden><button id="siteAdPrevious" type="button" aria-label="الإعلان السابق">‹</button><span id="siteAdCount"></span><button id="siteAdNext" type="button" aria-label="الإعلان التالي">›</button></div></aside>
 <footer id="rajaFooter" class="recorder-footer"><div class="footer-credit"><span>© <span id="copyrightYear">٢٠٢٦</span> رَجْع · جميع الحقوق محفوظة</span><span aria-hidden="true">·</span><strong dir="ltr">Abdulmo7sin</strong></div><p><button type="button" data-legal="privacy">الخصوصية</button> · <button type="button" data-legal="terms">شروط الاستخدام</button></p></footer>
 </main>
@@ -170,4 +182,4 @@ $('form').onsubmit=e=>{e.preventDefault();let u;try{u=new URL($('media').value);
 $('clear').onclick=()=>{if(confirm('مسح الجدولة المحلية؟')){localStorage.removeItem(key);v.removeAttribute('src');v.load();$('featured').textContent='لم يُضف مقطع اليوم بعد.';refresh()}};refresh();
 
 window.rajaLoadMedia=load;window.rajaOpenYoutube=openYouTube;window.rajaYoutubeId=youtubeId;
-</script><script src="/site-config.js?v=30" defer></script><script src="/auth-client.js?v=30" defer></script><script src="/password-client.js?v=30" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/library.js?v=41" defer></script><script src="/format-picker.js?v=39" defer></script><script src="/app-shell.js?v=39" defer></script><script src="/organizer.js?v=30" defer></script><script src="/lesson-core.js?v=30" defer></script><script src="/lessons.js?v=41" defer></script><script src="/recorder.js?v=39" defer></script></body></html>
+</script><script src="/site-config.js?v=30" defer></script><script src="/auth-client.js?v=30" defer></script><script src="/password-client.js?v=30" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/library.js?v=42" defer></script><script src="/format-picker.js?v=39" defer></script><script src="/app-shell.js?v=39" defer></script><script src="/organizer.js?v=30" defer></script><script src="/lesson-core.js?v=30" defer></script><script src="/lessons.js?v=42" defer></script><script src="/recorder.js?v=42" defer></script></body></html>

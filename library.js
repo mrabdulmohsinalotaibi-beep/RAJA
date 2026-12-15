@@ -125,9 +125,9 @@ function button(label,callback,danger=false){
   b.addEventListener('click',async()=>{b.disabled=true;try{await callback();}catch(e){say(e.message||'تعذرت العملية',true);}finally{b.disabled=false;}});
   return b;
 }
-async function showItem(item){
+async function showItem(item,{inline=false}={}){
   await window.rajaLessonsReady;
-  if(window.rajaLessons){await window.rajaLessons.playLibraryItem(item);return}
+  if(window.rajaLessons){await window.rajaLessons.playLibraryItem(item,{inline});return}
   if(item.type==='youtube'){
     window.rajaShowPlayer?.();
     window.rajaOpenYoutube(item.videoId);
@@ -183,6 +183,11 @@ $('libraryPlaylistForm').onsubmit=async e=>{
 let selectionMode=false,visibleItems=[],refreshVersion=0,bulkBusy=false;
 const selected=new Set(),numbers=new Intl.NumberFormat('ar-SA');
 function selectedItems(){return visibleItems.filter(item=>selected.has(item.id))}
+function libraryNeighbor(id,step){const i=visibleItems.findIndex(item=>item.id===id);return i<0?null:visibleItems[i+step]||null}
+window.rajaLibraryPlayerNavigation={
+ can:(id,step)=>Boolean(libraryNeighbor(id,step)),
+ play:(id,step)=>{const item=libraryNeighbor(id,step);if(item)void showItem(item,{inline:true}).catch(e=>say(e.message||'تعذّر تشغيل المقطع',true))}
+};
 function selectionUI(){
  const count=selected.size,all=visibleItems.length>0&&count===visibleItems.length,root=$('localItems');
  root.classList.toggle('library-selecting',selectionMode);
@@ -226,7 +231,7 @@ function openOptions(item){
  $('libraryMenuName').textContent=item.name;
  const actions=$('libraryMenuActions');
  const action=(label,cb,danger=false)=>button(label,async()=>{menu.close();await cb()},danger);
- actions.replaceChildren(action(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item)),action('أضف إلى قائمة',()=>choosePlaylist(item)));
+ actions.replaceChildren(action(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item,{inline:true})),action('أضف إلى قائمة',()=>choosePlaylist(item)));
  if(item.type==='file')actions.append(action('حفظ في الملفات',()=>exportItem(item)));
  actions.append(action('حذف',()=>deleteItems([item]),true));
  menu.showModal();
@@ -244,7 +249,7 @@ async function refresh(){
     const row=document.createElement('div');row.className='lib-item';row.dataset.libraryId=item.id;row.setAttribute('role','listitem');
     const box=document.createElement('input');box.type='checkbox';box.className='lib-select-check';box.setAttribute('aria-label','تحديد '+item.name);
     box.onchange=()=>toggleItem(item.id,box.checked);
-    const play=button('',async()=>{if(selectionMode)toggleItem(item.id,!selected.has(item.id));else await showItem(item)});
+    const play=button('',async()=>{if(selectionMode)toggleItem(item.id,!selected.has(item.id));else await showItem(item,{inline:true})});
     play.className='lib-play';play.dataset.filePlay='';play.dataset.fileAction=item.type==='youtube'?'مشاهدة':'تشغيل';play.title=item.name;
     const glyph=document.createElement('span');glyph.className='lib-play-mark';glyph.textContent='▶';glyph.setAttribute('aria-hidden','true');
     const name=document.createElement('bdi');name.className='lib-title';name.textContent=item.name;

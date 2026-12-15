@@ -332,7 +332,7 @@ async function playMedia(player){
 }
 async function resume(){
  if(!active)return;active.wantPlaying=true;if(transition)return;
- if(active.done)return start(active.list,active.plan?{partIndex:active.partIndex}:{itemId:active.item.id,at:0});
+ if(active.done)return start(active.list,{...(active.plan?{partIndex:active.partIndex}:{itemId:active.item.id,at:0}),inline:active.inline});
  try{if(media){activateAudioSession();await playMedia(media)}else yt?.playVideo()}catch{tell('اضغط تشغيل داخل المشغل للمتابعة.',true)}
 }
 function installSession(item){
@@ -453,7 +453,7 @@ async function openItem(item,offset,playFrom=offset,autoplay=true){
    if(active?.pendingPlay&&active.wantPlaying===false){player.pause();return}
    if(active)active.wantPlaying=true;
    $('lessonPause').textContent='إيقاف مؤقت';
-   if(active?.done)void start(active.list,active.plan?{partIndex:active.partIndex}:{replay:true});else activateAudioSession(true);
+   if(active?.done)void start(active.list,{...(active.plan?{partIndex:active.partIndex}:{replay:true}),inline:active.inline});else activateAudioSession(true);
   };
   player.onpause=()=>{if(!player.paused)return;if(active&&!player.ended&&player.currentTime<player.duration-.025)active.wantPlaying=false;$('lessonPause').textContent='متابعة';tick();save()};
   player.src=src;player.load();timer=setInterval(()=>tick(),200);
@@ -461,9 +461,19 @@ async function openItem(item,offset,playFrom=offset,autoplay=true){
   installSession(item);
  }
 }
-async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPart=0}={}){
+function positionSurface(inline){
+ const shell=$('lessonNow'),target=$(inline?'libraryPlaybackVisual':'recorderMedia');
+ // Move the shared player only before setting a new source, never while media is playing.
+ if(shell.parentElement!==target)target.append(shell);
+}
+function showStartError(message,inline){
+ tell(message,true);
+ if(inline)$('localStatus').textContent=message;
+ else window.rajaSwitchTab?.('organizer');
+}
+async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPart=0,inline=false}={}){
  stop();if(!list.items.length)return;const request=generation;
- let plan=null;try{plan=await prepareParts(list)}catch(e){tell(e.message,true);window.rajaSwitchTab?.('organizer');return}if(request!==generation)return;
+ let plan=null;try{plan=await prepareParts(list)}catch(e){showStartError(e.message,inline);return}if(request!==generation)return;
  const day=listeningDay(list),point=checkpointFor(list);
  let item=list.items.find(i=>i.id===(itemId||point?.itemId||list.cursor?.id))||list.items[0];
  const available=new Set((await window.rajaLibrary.items()).map(i=>i.id));if(request!==generation)return;
@@ -475,11 +485,11 @@ async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPar
   const source=core.sourceAt(plan,absolute);item=list.items.find(i=>i.id===source.id);offset=source.offset;
  }
 
- if(item.type==='file'&&!available.has(item.libraryId)){tell('ملف هذا الجزء غير محفوظ على الجهاز. أعد إضافته.',true);window.rajaSwitchTab?.('organizer');return}
+ if(item.type==='file'&&!available.has(item.libraryId)){showStartError('ملف هذا الجزء غير محفوظ على الجهاز. أعد إضافته.',inline);return}
  selectedId=list.id;try{localStorage.setItem(scope+':selected',selectedId)}catch{}
  const repeatIteration=plan&&!replay&&!point?.done&&(partIndex===null||atPart>0)&&point?.partKey===plan.key&&point.partIndex===chosenPart&&point.repeatMode===repeatMode(list)?Math.max(1,Number(point.repeatIteration)||1):1;
- active={list,day,item,plan,partIndex:chosenPart,repeatIteration,wantPlaying:true,offset:0,spent:day.listened,lastPosition:offset,done:false,history:[]};
- window.rajaRecorderHome?.();$('lessonNow').hidden=false;
+ active={list,day,item,plan,inline,partIndex:chosenPart,repeatIteration,wantPlaying:true,offset:0,spent:day.listened,lastPosition:offset,done:false,history:[]};
+ positionSurface(inline);if(!inline)window.rajaRecorderHome?.();$('lessonNow').hidden=false;
  $('player').pause();$('youtube').removeAttribute('src');
  const display=plan?partPoint(list,plan,item.id,offset,chosenPart):null;
  tell(display?'الجزء '+(chosenPart+1)+' من '+plan.count+' · '+fmt(display.position)+' / '+fmt(display.duration):offset?'متابعة من '+fmt(offset):'استماع مفتوح · اختر المقاطع وتنقّل بحرية.',false,true);
@@ -644,7 +654,7 @@ window.rajaLessons={
   const plan=active?.plan||planFor(list),p=plan?partPoint(list,plan,item?.id,active?position():saved?.position??list.cursor?.offset??0,active?.partIndex??null):null;
   return {repeatMode:repeatMode(list),repeatIteration:active?.repeatIteration||saved?.repeatIteration||1,preparing:partJobs.has(list.id),totalDuration:plan?.total||0,segmented:!!p,partMinutes:partMinutes(list),sourceTitle:item?.title||'',sourceIndex:list.items.indexOf(item)+1,sourceCount:list.items.length,listId:list.id,name:list.name,title:p?'الجزء '+(p.index+1)+' — '+(item?.title||list.name):item?.title||'أضف مقاطعك إلى القائمة',index:p?p.index+1:list.items.findIndex(i=>i.id===item?.id)+1,count:p?plan.count:list.items.length,
    minutes:goal(list),start:list.start,position:p?p.position:active?position():saved?.position??list.cursor?.offset??0,duration:p?p.duration:active?duration():saved?.duration||current?.duration||0,
-   elapsed:day.listened,goalReached:!!goal(list)&&day.listened>=goal(list)*60,resumable:!active&&!!saved,
+   elapsed:day.listened,goalReached:!!goal(list)&&day.listened>=goal(list)*60,resumable:!active&&!!saved,libraryId:active?.item?.libraryId||null,inline:!!active?.inline,
    playing:!!active&&!active.done&&(media?!media.paused:yt?.getPlayerState?.()===1),
    picture:!!active&&(active.item.type==='youtube'||media===video),active:!!active,done:active?!!active.done:!!saved?.done};
  },
@@ -652,7 +662,7 @@ window.rajaLessons={
   if(!active){const list=selectedList();if(list?.items.length)return start(list);window.rajaSwitchTab?.('organizer');tell('أنشئ قائمة وأضف دروسك أولًا.');return}
   if(active.done||media?.paused||yt?.getPlayerState?.()===2)return resume();pause();
  },
- replay(){if(active)return start(active.list,active.plan?{partIndex:active.partIndex}:{replay:true});const list=selectedList();if(list)return start(list,{replay:true})},
+ replay(){if(active)return start(active.list,{...(active.plan?{partIndex:active.partIndex}:{replay:true}),inline:active.inline});const list=selectedList();if(list)return start(list,{replay:true})},
  seek:seekTo,seekBy,
  async step(direction){
   if(transition)return;
@@ -666,26 +676,26 @@ window.rajaLessons={
   tell('أنت عند آخر مقطع في القائمة.');
  },
  stop,
- async playLibraryItem(item){
+ async playLibraryItem(item,{inline=false}={}){
   const same=i=>i.libraryId===item.id;
-  if(active&&!active.done&&same(active.item)){
-   window.rajaRecorderHome?.();
+  if(active&&!active.done&&same(active.item)&&(!inline||active.inline)){
+   if(!inline)window.rajaRecorderHome?.();
    if(media?.paused||yt?.getPlayerState?.()===2)return resume();
    return;
   }
   const savedIn=list=>{const point=checkpointFor(list);return point&&!point.done&&list.items.some(i=>i.id===point.itemId&&same(i))};
   const inLists=lists.filter(l=>l.items.some(same)),selected=selectedList();
-  if(selected?.id==='preview-'+item.id&&savedIn(selected))return start(selected);
+  if(selected?.id==='preview-'+item.id&&savedIn(selected))return start(selected,{inline});
   // Keep each list's progress separate. Prefer the selected list, then a list with a bookmark.
   const found=inLists.find(l=>l.id===selected?.id)||inLists.find(savedIn)||inLists[0];
   if(found){
-   if(savedIn(found))return start(found);
+   if(savedIn(found))return start(found,{inline});
    const track=found.items.find(same),progress=found.progress?.[track.id],p=Number(progress?.position);
    const at=!progress?.completed&&Number.isFinite(p)&&p>=0&&(!progress?.duration||p<progress.duration-.025)?p:0;
-   return start(found,{itemId:track.id,at});
+   return start(found,{itemId:track.id,at,inline});
   }
   const list={id:'preview-'+item.id,name:'ملفاتي',minutes:720,start:'05:00',items:[{id:item.id,type:item.type,libraryId:item.id,videoId:item.videoId,mime:item.mime,title:item.name}]};
-  return start(list);
+  return start(list,{inline});
  }
 };
 
