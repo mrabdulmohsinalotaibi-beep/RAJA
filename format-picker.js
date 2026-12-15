@@ -257,7 +257,7 @@
       const json=await r.json().catch(()=>({}));
       if(serial!==requestSerial||(current?.kind==='youtube'&&current?.id!==id))return;
       if(r.status===401 || json.error==='google_signin_required'){
-        error='سجّل الدخول إلى رَجْع بحساب Google للمتابعة. هذا لا يسجّلك تلقائيًا في YouTube.';
+        error='التنزيل المباشر من الخدمة غير متاح في النسخة المحلية. يمكنك تشغيل الرابط أو إضافة ملف من «ملفاتي».';
         cancelSSRedirect();
         updateSSFallback();
         return;

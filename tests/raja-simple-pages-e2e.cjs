@@ -31,6 +31,8 @@ const wav=()=>{const b=Buffer.alloc(16044);b.write('RIFF');b.writeUInt32LE(b.len
   await p.getByRole('button',{name:'سجل التنزيلات',exact:true}).click();await p.locator('#recentDownloads').filter({hasText:'أُرسل للتنزيل'}).waitFor();
   await p.locator('.management-tabs [data-tab-button=settings]').click();
   const backup=p.locator('#rajaExportLessons');assert.equal(await backup.isVisible(),true);assert.equal(await p.locator('#installHelp').isVisible(),false);
+  assert.equal(await p.locator('#passwordAuth,#contactAuth,#rajaAuthGate,#rajaAccount').count(),0);
+  assert.match(await p.locator('[data-tab-panel=settings]').innerText(),/يعمل بدون حساب/);
   assert.match(await p.locator('#rajaLocalSection').textContent(),/هذا الجهاز/);assert.deepEqual(errors,[]);
   const ordinary=await browser.newPage({viewport:{width:393,height:852},serviceWorkers:'block'});
   const installed=await browser.newPage({viewport:{width:393,height:852},serviceWorkers:'block'});
@@ -54,6 +56,6 @@ const wav=()=>{const b=Buffer.alloc(16044);b.write('RIFF');b.writeUInt32LE(b.len
   assert.equal(await headerY(installed)-await headerY(ordinary),22);
   for(const phone of [ordinary,installed])await phone.setViewportSize({width:852,height:393});
   assert.equal(await headerY(installed),await headerY(ordinary),'no band in landscape');
-  console.log('PASS empty player, add library file to new and existing lists without copying or duplication, explicit link actions and history, account/local backup order, standalone iPhone band only in portrait');
+  console.log('PASS empty player, add library file to new and existing lists without copying or duplication, explicit link actions and history, device settings and local backups, standalone iPhone band only in portrait');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

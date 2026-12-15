@@ -3,12 +3,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const historyKey = () => {
-    const auth=window.rajaAuthState?.();
-    return auth?.user?.id
-      ? 'raja-download-requests-v1-'+String(auth.user.id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,100)
-      : auth?.configured&&!auth.guestAllowed ? 'raja-download-requests-v1-locked' : 'raja-download-requests-v1';
-  };
+  const historyKey = () => window.rajaDeviceLibrary().history;
   const PANELS = ['search', 'downloads', 'files', 'organizer', 'settings'];
   let currentTab = 'search';
 
@@ -47,7 +42,8 @@
     if(entry.format) return entry.format + (entry.quality ? ' • ' + entry.quality + (entry.format === 'MP3' ? ' kbps' : 'p') : '');
     return 'ملف وسائط';
   }
-  function drawHistory() {
+  async function drawHistory() {
+    await window.rajaDeviceLibraryReady;
     const holder = $('recentDownloads');
     if (!holder) return;
     holder.replaceChildren();
@@ -85,7 +81,8 @@
       holder.append(row);
     }
   }
-  function logDownload() {
+  async function logDownload() {
+    await window.rajaDeviceLibraryReady;
     const b = $('formatDownload');
     if (!b || b.getAttribute('aria-disabled') === 'true' || !b.getAttribute('href')) return;
     const link = $('url').value.trim();
@@ -99,7 +96,8 @@
     setHistory(entries);
   }
   $('formatDownload')?.addEventListener('click', logDownload, { capture: true });
-  $('clearDownloads')?.addEventListener('click', () => {
+  $('clearDownloads')?.addEventListener('click', async () => {
+    await window.rajaDeviceLibraryReady;
     if (!confirm('مسح سجل طلبات التنزيل من هذا الجهاز؟ لا تُحذف الملفات الموجودة في تطبيق الملفات.')) return;
     setHistory([]);
     drawHistory();
