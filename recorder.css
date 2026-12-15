@@ -206,3 +206,19 @@ input[type=range]{accent-color:var(--raja-burgundy)}
 #libraryExportDialog p,#libraryExportDialog button{overflow-wrap:anywhere}
 #libraryExportDialog button{min-height:44px}
 .raja-device-files{margin:0 0 10px}
+
+/* Home Screen on iPhone: leave an empty band below the safe area for the
+   system's translucent status-bar edge. Keep Safari tabs and landscape unchanged. */
+@media (orientation:portrait) and (max-width:600px){
+  html[data-ios-standalone] main{
+    --raja-status-band:28px;
+    background:linear-gradient(#FFFDF8,#FFFDF8) top / 100% calc(env(safe-area-inset-top,0px) + var(--raja-status-band)) no-repeat,
+               linear-gradient(145deg,#FFFDF8,#F5F0E7 68%);
+  }
+  html[data-ios-standalone] main::before{
+    content:"";display:block;flex:0 0 var(--raja-status-band);pointer-events:none
+  }
+}
+@media (orientation:portrait) and (max-width:600px) and (max-height:660px){
+  html[data-ios-standalone] main{--raja-status-band:22px}
+}
