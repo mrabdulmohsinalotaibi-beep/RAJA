@@ -51,6 +51,7 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   const visibleNames=()=>rows.locator('.lib-title').allTextContents();
   const baseline=await visibleNames();
   await p.locator('#localSort').selectOption('shortest');
+  await p.waitForFunction(target=>document.querySelector('.lib-title').textContent===target,baseline[2]);
   await p.waitForFunction(()=>!document.querySelector('#localSortStatus').textContent.startsWith('جارٍ'));
   assert.deepEqual(await visibleNames(),[...baseline].reverse());
   await p.waitForFunction(()=>document.getElementById('libraryDockNext').disabled);

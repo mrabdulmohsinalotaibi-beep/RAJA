@@ -228,7 +228,7 @@ function render(){
   const day=listeningDay(list),saved=checkpointFor(list),current=startTrack(list);
   const missing=list.items.filter(item=>item.type==='file'&&!availableIds.has(item.libraryId));
   const next=current||list.items[0],unavailable=!!next&&missing.includes(next);
-  const position=saved?.itemId===current?.id?saved.position:list.cursor?.id===current?.id?list.cursor.offset:0;
+  const position=current?(saved?.itemId===current.id?saved.position:list.cursor?.id===current.id?list.cursor.offset:0):0;
   const resumable=!!(current&&!unavailable&&!saved?.done&&(saved||position>0||!sorted&&current!==list.items[0]));
   const part=!sorted&&plan&&next?partPoint(list,plan,next.id,position):null;
   desc.textContent=!next?'ما أضفت مقاطع لهذه القائمة بعد.':list.items.length+' مقاطع'+(plan?' · '+plan.count+' أجزاء':'')+(goal(list)?' · '+(day.listened>=goal(list)*60?'أكملت هدف اليوم ✓':'استمعت اليوم '+fmt(day.listened)):'');
