@@ -25,7 +25,7 @@ const ready=async()=>{
   const data=await response.json();
   state={configured:data.configured===true,guestAllowed:data.guestAllowed===true,user:data.user||null,methods:data.methods||{google:data.configured===true,email:false,sms:false}};
  }catch{
-  state={configured:true,user:null,methods:{password:false,google:false,email:false,sms:false},error:true};
+  state={configured:true,guestAllowed:true,user:null,methods:{password:false,google:false,email:false,sms:false},error:true};
  }
  $('rajaAccount').hidden=!state.user;$('contactAuth').hidden=!!state.user||(!state.methods.email&&!state.methods.sms);
  $('passwordAuth').hidden=!!state.user||!state.methods.password;gate.hidden=!state.methods.google||!!state.user;
@@ -33,8 +33,8 @@ const ready=async()=>{
   $('rajaAccountName').textContent=state.user.name||'حسابك في رَجْع';$('rajaAccountEmail').textContent=state.user.email||state.user.phone||'';
   $('rajaAuthStatus').textContent='تم تسجيل الدخول';$('rajaAuthInfo').textContent='مكتبتك الشخصية منفصلة عن الحسابات الأخرى على الجهاز.';
  }else{
-  $('rajaAuthStatus').textContent=state.error?'تعذر التحقق من خدمة الدخول':state.methods.password?'الدخول بالجوال أو البريد وكلمة المرور متاح':'المكتبة المحلية متاحة';
-  $('rajaAuthInfo').textContent=state.methods.password?'سجل الدخول أو أنشئ حسابًا جديدًا. ويمكنك متابعة مكتبة هذا الجهاز دون تسجيل دخول.':state.configured?'سجل الدخول إلى حسابك للوصول إلى مكتبتك.':'يمكنك استخدام مكتبة الجهاز الآن.';
+  $('rajaAuthStatus').textContent=state.guestAllowed||!state.configured?'تستخدم رَجْع بدون حساب':'سجّل الدخول';
+  $('rajaAuthInfo').textContent=state.error?'مكتبة الاستخدام بدون حساب متاحة. إذا كنت تستخدم مكتبة حساب، أعد فتح رَجْع بعد الاتصال بالإنترنت.':state.guestAllowed||!state.configured?'ملفاتك وقوائمك محفوظة في هذا المتصفح. تسجيل الدخول اختياري وله مكتبة منفصلة.':'سجّل الدخول إلى حسابك للوصول إلى مكتبتك.';
   if(state.configured&&!state.guestAllowed){window.rajaSwitchTab?.('settings')}
  }
  document.documentElement.classList.toggle('raja-auth-required',state.configured&&!state.user&&!state.guestAllowed);

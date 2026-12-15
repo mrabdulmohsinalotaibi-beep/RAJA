@@ -6,11 +6,12 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await new Promise(r=>setTimeout(r,500));browser=await chromium.launch({headless:true});
   const p=await browser.newPage({viewport:{width:360,height:720},serviceWorkers:'block',acceptDownloads:true}),errors=[];
   p.setDefaultTimeout(9000);p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/api/auth/me',r=>r.fulfill({json:{configured:false,user:null}}));
+  await p.route('**/api/auth/me',r=>r.abort());
   await p.route('https://www.youtube.com/iframe_api',r=>r.fulfill({contentType:'text/javascript',body:`window.YT={Player:function(host,o){this.playVideo=()=>window.testYouTube=o.videoId;this.seekTo=()=>{};this.getPlayerState=()=>1;this.pauseVideo=()=>{};this.destroy=()=>{};setTimeout(()=>o.events.onReady({target:this}),0)}};window.onYouTubeIframeAPIReady?.();`}));
   await p.goto(base);await p.evaluate(()=>window.rajaLessonsReady);
   const files=async()=>{await p.locator('#recorderMenu').click();await p.locator('.management-tabs [data-tab-button=files]').click();};
   const audio=p.locator('#lessonAudio'),rows=p.locator('#localItems .lib-item'),menu=p.locator('#libraryItemMenu');
+  assert.equal(await p.evaluate(async()=>{const auth=await window.rajaAuthReady;return auth.guestAllowed&&!auth.user&&auth.error}),true);
   await files();await p.locator('#localImport').setInputFiles([1,2,3].map(i=>({name:(i===1?'تجربة-مقطع-اسم-طويل-لا-ينتقل-إلى-سطر-ثان-':'تجربة-')+i+'.wav',mimeType:'audio/wav',buffer:wav(12+i)})));
   await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===3);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),360);
@@ -26,7 +27,27 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await p.locator('#libraryDockPlay').click();await p.waitForFunction(()=>!document.querySelector('#lessonAudio').paused);
   await rows.first().locator('.lib-options').click();await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).isVisible(),true);
-  const downloaded=p.waitForEvent('download');await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).click();await downloaded;
+  await p.evaluate(()=>{
+   Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>files.length===1&&files[0] instanceof File});
+   Object.defineProperty(navigator,'share',{configurable:true,value:async({files:[file]})=>{
+    const activated=navigator.userActivation.isActive,bytes=new Uint8Array(await file.arrayBuffer());
+    window.sharedMedia={name:file.name,type:file.type,header:new TextDecoder().decode(bytes.slice(0,4)),len:bytes.length,activated};
+   }});
+  });
+  await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).click();
+  await p.locator('#libraryExportShare').click();await p.waitForFunction(()=>window.sharedMedia);
+  const shared=await p.evaluate(()=>window.sharedMedia);
+  assert.deepEqual(shared,{name:first,type:'audio/wav',header:'RIFF',len:16*1000*15+44,activated:true});
+  await p.locator('#libraryExportClose').click();
+  await p.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false}));
+  await rows.first().locator('.lib-options').click();await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).click();
+  assert.equal(await p.locator('#libraryExportShare').isVisible(),false);
+  const downloaded=p.waitForEvent('download');await p.locator('#libraryExportDownload').click();
+  const dl=await downloaded;
+  assert.equal(dl.suggestedFilename(),first);
+  assert.deepEqual(require('node:fs').readFileSync(await dl.path()),wav(15));
+  await p.locator('#libraryExportClose').click();
+  assert.equal(await p.locator('#libraryPlaybackDock').isVisible(),true);
   const initial=await rows.evaluateAll(xs=>xs.map(x=>x.dataset.libraryId));
   await p.getByRole('button',{name:'تحديد نطاق',exact:true}).click();
   await rows.nth(2).locator('[data-file-play]').click();
@@ -65,6 +86,6 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await p.locator('#librarySelectAll').click();p.once('dialog',d=>d.dismiss());await p.locator('#libraryBatchDelete').click();assert.equal(await rows.count(),4);
   p.once('dialog',d=>d.accept());await p.locator('#libraryBatchDelete').click();await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===0);
   assert.equal(await p.evaluate(async()=>(await window.rajaLibrary.items()).length),0);assert.deepEqual(errors,[]);
-  console.log('PASS compact rows, same-page WAV and YouTube dock, bidirectional range and file actions, visible selection, atomic batch list and confirmed deletion');
+  console.log('PASS compact rows, same-page WAV and YouTube dock, bidirectional range and file actions, visible selection, atomic batch list and confirmed deletion; guest mode with unavailable auth, native share handoff and exact download fallback');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -198,3 +198,11 @@ input[type=range]{accent-color:var(--raja-burgundy)}
 #library #librarySelectionBar.library-range-open{position:sticky;top:0;z-index:3;background:var(--panel);border-radius:8px;box-shadow:0 2px 8px #3d301213;padding:6px;}
 #libraryRangeHint{flex-basis:100%;color:var(--ink);font-size:12px;line-height:1.55;margin:1px 0;overflow-wrap:anywhere}
 #library .lib-item[data-range-anchor] .lib-play,#library #librarySelectRange[aria-pressed=true]{border-color:var(--gold);background:var(--screen);font-weight:700}
+
+/* The native Files copy is separate from the site's local library. */
+#libraryExportDialog{width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:16px}
+#libraryExportDialog::backdrop{background:#25221c66}
+#libraryExportDialog h2{margin:0 0 8px;font-size:18px}
+#libraryExportDialog p,#libraryExportDialog button{overflow-wrap:anywhere}
+#libraryExportDialog button{min-height:44px}
+.raja-device-files{margin:0 0 10px}
