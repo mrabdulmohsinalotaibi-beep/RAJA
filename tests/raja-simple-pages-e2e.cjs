@@ -13,12 +13,12 @@ const wav=()=>{const b=Buffer.alloc(16044);b.write('RIFF');b.writeUInt32LE(b.len
   await p.locator('#lessonCancelList').click();await p.locator('.management-tabs [data-tab-button=files]').click();
   assert.equal(await p.locator('#addToLibrary').count(),0);
   await p.locator('#localImport').setInputFiles({name:'درس-اختباري.wav',mimeType:'audio/wav',buffer:wav()});
-  const add=p.getByRole('button',{name:'أضف إلى قائمة',exact:true}),form=p.locator('#libraryPlaylistForm');
-  await add.click();await form.locator('#libraryPlaylistName').fill('فقه تجريبي');await form.getByRole('button',{name:'إضافة',exact:true}).click();
+  const add=async()=>{await p.locator('#localItems .lib-options').click();await p.locator('#libraryItemMenu').getByRole('button',{name:'أضف إلى قائمة',exact:true}).click()},form=p.locator('#libraryPlaylistForm');
+  await add();await form.locator('#libraryPlaylistName').fill('فقه تجريبي');await form.getByRole('button',{name:'إضافة',exact:true}).click();
   await p.locator('#localStatus').filter({hasText:'أُضيف إلى'}).waitFor();
   const data=await p.evaluate(async()=>({local:(await window.rajaLibrary.items()).length,lists:window.rajaLessons.snapshot()}));
   assert.equal(data.local,1);assert.equal(data.lists.length,1);assert.equal(data.lists[0].items.length,1);
-  await add.click();await form.getByRole('button',{name:'إضافة',exact:true}).click();
+  await add();await form.getByRole('button',{name:'إضافة',exact:true}).click();
   await p.locator('#localStatus').filter({hasText:'موجود بالفعل'}).waitFor();
   assert.equal(await p.evaluate(()=>window.rajaLessons.snapshot()[0].items.length),1);
   await p.locator('#recorderBack').click();await p.locator('#recorderForward10').waitFor();assert.equal(await p.locator('.recorder-summary').isVisible(),true);

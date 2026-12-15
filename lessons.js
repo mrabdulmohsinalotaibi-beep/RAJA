@@ -604,10 +604,15 @@ window.rajaLessons={
  playPart:(id,index)=>{const list=lists.find(l=>l.id===id);if(list)return start(list,{partIndex:index})},
  refreshLists(clearPlayback=false){tick();save(false);const status=$('lessonStatus');if(clearPlayback&&status.dataset?.playback==='true')tell('');render()},
  importLocalLists:mergeLocalLists,
- async addLibraryItem(id,{listId,newName}={}){
+ async addLibraryItem(id,options){
+  const result=await window.rajaLessons.addLibraryItems([id],options);
+  return {added:result.added===1,name:result.name};
+ },
+ async addLibraryItems(ids,{listId,newName}={}){
   if(!scope)throw Error('مكتبة هذا الجهاز غير متاحة الآن.');
-  const item=(await window.rajaLibrary.items()).find(i=>i.id===id);
-  if(!item||!['file','youtube'].includes(item.type))throw Error('هذا الملف لم يعد موجودًا في المكتبة.');
+  const keys=[...new Set(ids)];
+  const found=new Map((await window.rajaLibrary.items()).filter(i=>['file','youtube'].includes(i.type)).map(i=>[i.id,i]));
+  if(!keys.length||keys.some(id=>!found.has(id)))throw Error('أحد المقاطع المحددة لم يعد موجودًا في المكتبة.');
   const name=String(newName||'').trim().slice(0,100);
   let list=lists.find(l=>l.id===listId),created=false;
   if(!list&&listId==='new'){
@@ -616,13 +621,20 @@ window.rajaLessons={
    list={id:uid(),name,items:[],partMinutes:0,minutes:30,goalMinutes:0,start:'05:00',cursor:null,day:null,openListeningVersion:23};created=true;
   }
   if(!list)throw Error('اختر قائمة موجودة.');
-  if(list.items.some(i=>i.libraryId===item.id||item.type==='youtube'&&i.videoId===item.videoId))return {added:false,name:list.name};
-  if(list.items.length>=500)throw Error('وصلت القائمة للحد الأقصى من المقاطع.');
+  const existing=new Set(list.items.map(i=>i.libraryId)),videos=new Set(list.items.filter(i=>i.type==='youtube').map(i=>i.videoId)),additions=[];
+  for(const id of keys){
+   const item=found.get(id);
+   if(existing.has(id)||item.type==='youtube'&&videos.has(item.videoId))continue;
+   existing.add(id);if(item.type==='youtube')videos.add(item.videoId);
+   additions.push({id:uid(),type:item.type,libraryId:id,videoId:item.videoId,mime:item.mime,title:item.name});
+  }
+  if(list.items.length+additions.length>500)throw Error('المقاطع المحددة تتجاوز حد القائمة (500 مقطع).');
+  if(!additions.length)return {added:0,skipped:keys.length,name:list.name};
   if(created)lists.push(list);
-  // Append metadata only. Keep the current cursor, media blob and playback untouched.
-  list.items.push({id:uid(),type:item.type,libraryId:item.id,videoId:item.videoId,mime:item.mime,title:item.name});
-  if(!save()){list.items.pop();if(created)lists.pop();save(false);throw Error('تعذر الحفظ. تحقق من مساحة الجهاز.')}
-  render();return {added:true,name:list.name};
+  // Keep this one storage write and do not move, copy, or play any media.
+  const before=list.items.length;list.items.push(...additions);
+  if(!save()){list.items.length=before;if(created)lists.pop();save(false);throw Error('تعذر الحفظ. تحقق من مساحة الجهاز.')}
+  render();return {added:additions.length,skipped:keys.length-additions.length,name:list.name};
  },
  state(){
   const list=active?.list||selectedList();
