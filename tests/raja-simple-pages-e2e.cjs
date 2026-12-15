@@ -32,6 +32,28 @@ const wav=()=>{const b=Buffer.alloc(16044);b.write('RIFF');b.writeUInt32LE(b.len
   await p.locator('.management-tabs [data-tab-button=settings]').click();
   const backup=p.locator('#rajaExportLessons');assert.equal(await backup.isVisible(),true);assert.equal(await p.locator('#installHelp').isVisible(),false);
   assert.match(await p.locator('#rajaLocalSection').textContent(),/هذا الجهاز/);assert.deepEqual(errors,[]);
-  console.log('PASS empty player, add library file to new and existing lists without copying or duplication, explicit link actions and history, account/local backup order');
+  const ordinary=await browser.newPage({viewport:{width:393,height:852},serviceWorkers:'block'});
+  const installed=await browser.newPage({viewport:{width:393,height:852},serviceWorkers:'block'});
+  await installed.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  for(const phone of [ordinary,installed]){
+   await phone.route('**/api/auth/me',r=>r.fulfill({json:{configured:false,user:null}}));
+   await phone.goto(base);
+  }
+  const headerY=phone=>phone.locator('.raja-top').evaluate(el=>el.getBoundingClientRect().y);
+  const badge=phone=>phone.locator('.raja-logo').evaluate(el=>({y:el.getBoundingClientRect().y,filter:getComputedStyle(el).filter}));
+  assert.equal(await installed.locator('html').getAttribute('data-ios-standalone'),'');
+  assert.equal(await ordinary.locator('html').getAttribute('data-ios-standalone'),null);
+  assert.equal(await headerY(installed)-await headerY(ordinary),28);
+  const a=await badge(ordinary),b=await badge(installed);
+  assert.deepEqual(b,{y:a.y+28,filter:'none'});
+  await installed.locator('#recorderMenu').click();
+  await installed.locator('.management-tabs [data-tab-button=files]').click();
+  assert.equal(await installed.locator('#localImport').isEnabled(),true);
+  await installed.locator('#recorderBack').click();
+  for(const phone of [ordinary,installed])await phone.setViewportSize({width:375,height:640});
+  assert.equal(await headerY(installed)-await headerY(ordinary),22);
+  for(const phone of [ordinary,installed])await phone.setViewportSize({width:852,height:393});
+  assert.equal(await headerY(installed),await headerY(ordinary),'no band in landscape');
+  console.log('PASS empty player, add library file to new and existing lists without copying or duplication, explicit link actions and history, account/local backup order, standalone iPhone band only in portrait');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});
