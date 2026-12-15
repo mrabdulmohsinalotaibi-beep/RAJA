@@ -1,6 +1,6 @@
 /* RAJA app shell only. User media and API streaming are never cached by service worker. */
-const CACHE='raja-shell-v46';
-const SHELL=['/','/index.html','/manifest.webmanifest?v=30','/icon.svg?v=30','/assets/raja-logo.jpeg?v=30','/site-config.js?v=30','/file-fingerprint.js?v=30','/library.js?v=46','/format-picker.js?v=39','/app-shell.js?v=39','/auth-client.js?v=44','/password-client.js?v=30','/organizer.js?v=30','/lesson-core.js?v=46','/lessons.js?v=46','/recorder.js?v=42','/recorder.css?v=46'];
+const CACHE='raja-shell-v47';
+const SHELL=['/','/index.html','/manifest.webmanifest?v=30','/icon.svg?v=30','/assets/raja-logo.jpeg?v=30','/site-config.js?v=30','/file-fingerprint.js?v=30','/library.js?v=46','/format-picker.js?v=39','/app-shell.js?v=39','/auth-client.js?v=44','/password-client.js?v=30','/organizer.js?v=30','/lesson-core.js?v=46','/lessons.js?v=47','/recorder.js?v=47','/recorder.css?v=47'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
 });

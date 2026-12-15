@@ -14,8 +14,8 @@ $('recorderMenu').onclick=()=>window.rajaSwitchTab('organizer');$('recorderBack'
 function openLessonForm(state){
  window.rajaSwitchTab('organizer');
  const card=state?.listId?[...document.querySelectorAll('[data-lesson-list]')].find(el=>el.dataset.lessonList===state.listId):null;
- const manage=card?.querySelector('.lesson-manage-compact');
- if(manage){manage.open=true;const add=manage.querySelector('.lesson-add');add.open=true;add.scrollIntoView({block:'nearest'});add.querySelector('input[type=file]').focus();return}
+ const add=card?.querySelector('.lesson-primary[data-add-tracks]');
+ if(add){add.click();return}
  $('lessonNewList').onclick();
 }
 $('recorderPlay').onclick=()=>{const state=window.rajaLessons?.state();if(!state?.count&&!state?.active)return openLessonForm(state);void window.rajaLessons?.toggle()};
@@ -27,13 +27,15 @@ $('recorderNext').onclick=()=>void window.rajaLessons?.step(1);
 $('recorderSeek').oninput=e=>window.rajaLessons?.seek(Number(e.target.value));
 $('recorderRepeat').onchange=e=>window.rajaLessons?.setRepeat(e.target.value);
 $('recorderList').onchange=e=>window.rajaLessons?.selectList(e.target.value);
+const listCreateDialog=$('lessonCreatePanel');
 function showListForm(open){
- $('lessonCreatePanel').hidden=!open;$('lessonNewList').setAttribute('aria-expanded',String(open));
- if(open){$('lessonCreate').scrollIntoView({block:'nearest'});$('lessonName').focus()}
+ if(open&&!listCreateDialog.open){listCreateDialog.showModal();$('lessonNewList').setAttribute('aria-expanded','true');$('lessonName').focus()}
+ else if(!open&&listCreateDialog.open)listCreateDialog.close();
 }
+listCreateDialog.onclose=()=>$('lessonNewList').setAttribute('aria-expanded','false');
 window.rajaShowListForm=showListForm;
 $('lessonNewList').onclick=()=>showListForm(true);
-$('lessonCancelList').onclick=()=>{showListForm(false);$('lessonNewList').focus()};
+$('lessonCloseCreate').onclick=$('lessonCancelList').onclick=()=>showListForm(false);
 const libraryDock=$('libraryPlaybackDock'),dockSeek=$('libraryDockSeek'),dockToggle=$('libraryDockPlay');
 $('libraryDockStop').onclick=()=>{window.rajaLessons?.stop();refresh()};
 $('libraryDockBack10').onclick=()=>window.rajaLessons?.seekBy(-10);

@@ -91,8 +91,7 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   assert.equal(await p.evaluate(async()=>(await window.rajaLibrary.items()).length),3,'adding never duplicates local media');
   const savedOrder=await p.evaluate(()=>window.rajaLessons.snapshot()[0].items.map(i=>i.id));
   await p.locator('.management-tabs [data-tab-button=organizer]').click();
-  await p.locator('.lesson-manage-compact > summary').click();
-  await p.locator('.lesson-tracks > summary').click();
+  if(await p.locator('.lesson-show-tracks').getAttribute('aria-expanded')==='false')await p.locator('.lesson-show-tracks').click();
   const listRows=p.locator('.lesson-tracks .lesson-row');
   const shownIds=()=>listRows.evaluateAll(xs=>xs.map(x=>x.dataset.itemId));
   assert.deepEqual(await shownIds(),savedOrder);
