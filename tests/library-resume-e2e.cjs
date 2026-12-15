@@ -16,10 +16,10 @@ function wav(n){const b=Buffer.alloc(44+8000*2*n);b.write('RIFF');b.writeUInt32L
   await p.locator('#localItems .lib-options').click();await p.locator('#libraryItemMenu').getByRole('button',{name:'أضف إلى قائمة',exact:true}).click();await p.locator('#libraryPlaylistName').fill('قائمة مستقلة');
   await p.locator('#libraryPlaylistForm [type=submit]').click();await p.locator('#localStatus').filter({hasText:'أُضيف إلى'}).waitFor();
   await play();await ready();await pauseAt(11.5);
-  await openFiles();await play();await expectAt(11.5);
+  await play();await expectAt(11.5);
   await pauseAt(17.25);await p.reload();await p.evaluate(()=>window.rajaLessonsReady);
   await openFiles();await play();await expectAt(17.25);
-  await p.locator('#recorderReplay').click();await expectAt(0);
+  await p.locator('#recorderBack').click();await p.locator('#recorderReplay').click();await expectAt(0);
   assert.deepEqual(errors,[]);console.log('PASS named-list file resumes from library after navigating away and reloading; explicit replay starts at zero');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

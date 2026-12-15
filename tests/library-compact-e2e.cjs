@@ -16,8 +16,15 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),360);
   for(const row of await rows.all())assert.equal(await row.evaluate(x=>getComputedStyle(x).flexWrap),'nowrap');
   await rows.first().locator('[data-file-play]').click();await audio.waitFor();await p.waitForFunction(()=>document.querySelector('#lessonAudio').currentTime>0);
-  assert.equal(await p.locator('#recorderScreen').isVisible(),true);
-  await files();await rows.first().locator('.lib-options').click();await menu.waitFor();
+  assert.equal(await p.locator('#recorderScreen').isVisible(),false);
+  await p.locator('#libraryPlaybackDock').waitFor();assert.equal(await p.locator('[data-tab-panel=files]').isVisible(),true);
+  assert.equal(await p.locator('#libraryPlaybackDock').evaluate(d=>document.getElementById('manageContent').getBoundingClientRect().bottom<=d.getBoundingClientRect().top),true);
+  const first=await p.locator('#libraryDockTitle').textContent();
+  await p.locator('#libraryDockNext').click();await p.waitForFunction(first=>document.querySelector('#libraryDockTitle').textContent!==first,first);
+  await p.locator('#libraryDockPrevious').click();await p.waitForFunction(first=>document.querySelector('#libraryDockTitle').textContent===first,first);
+  await p.getByRole('button',{name:'إيقاف مؤقت',exact:true}).click();await p.waitForFunction(()=>document.querySelector('#lessonAudio').paused);
+  await p.locator('#libraryDockPlay').click();await p.waitForFunction(()=>!document.querySelector('#lessonAudio').paused);
+  await rows.first().locator('.lib-options').click();await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).isVisible(),true);
   const downloaded=p.waitForEvent('download');await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).click();await downloaded;
   await p.getByRole('button',{name:'تحديد الكل',exact:true}).click();assert.equal(await p.locator('#localItems input:checked').count(),3);
@@ -34,10 +41,12 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await p.locator('.management-tabs [data-tab-button=files]').click();await rows.first().locator('.lib-options').click();
   assert.equal(await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).count(),0);await p.locator('#libraryMenuClose').click();
   await rows.first().locator('[data-file-play]').click();await p.waitForFunction(()=>window.testYouTube==='SGG1VZg3dP4');
-  assert.equal(await p.locator('#recorderScreen').isVisible(),true);await files();
+  assert.equal(await p.locator('#recorderScreen').isVisible(),false);
+  await p.locator('#libraryPlaybackVisual #lessonYoutubeWrap').waitFor();await p.locator('#libraryDockStop').click();
+  await p.locator('#libraryPlaybackDock').waitFor({state:'hidden'});assert.equal(await p.locator('[data-tab-panel=files]').isVisible(),true);
   await p.locator('#librarySelectAll').click();p.once('dialog',d=>d.dismiss());await p.locator('#libraryBatchDelete').click();assert.equal(await rows.count(),4);
   p.once('dialog',d=>d.accept());await p.locator('#libraryBatchDelete').click();await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===0);
   assert.equal(await p.evaluate(async()=>(await window.rajaLibrary.items()).length),0);assert.deepEqual(errors,[]);
-  console.log('PASS compact rows, direct main player WAV and YouTube, file actions, visible selection, atomic batch list and confirmed deletion');
+  console.log('PASS compact rows, same-page WAV and YouTube dock, file actions, visible selection, atomic batch list and confirmed deletion');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

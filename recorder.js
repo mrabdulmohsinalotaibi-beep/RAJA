@@ -34,6 +34,31 @@ function showListForm(open){
 window.rajaShowListForm=showListForm;
 $('lessonNewList').onclick=()=>showListForm(true);
 $('lessonCancelList').onclick=()=>{showListForm(false);$('lessonNewList').focus()};
+const libraryDock=$('libraryPlaybackDock'),dockSeek=$('libraryDockSeek'),dockToggle=$('libraryDockPlay');
+$('libraryDockStop').onclick=()=>{window.rajaLessons?.stop();refresh()};
+$('libraryDockBack10').onclick=()=>window.rajaLessons?.seekBy(-10);
+$('libraryDockForward10').onclick=()=>window.rajaLessons?.seekBy(10);
+$('libraryDockPrevious').onclick=()=>window.rajaLibraryPlayerNavigation?.play(window.rajaLessons?.state()?.libraryId,-1);
+$('libraryDockNext').onclick=()=>window.rajaLibraryPlayerNavigation?.play(window.rajaLessons?.state()?.libraryId,1);
+dockToggle.onclick=async()=>{await window.rajaLessons?.toggle();refresh()};
+dockSeek.oninput=e=>window.rajaLessons?.seek(Number(e.target.value));
+function refreshLibraryDock(state){
+ const files=document.querySelector('[data-tab-panel=files]');
+ const visible=!!state?.active&&!$('managementScreen').hidden&&files&&!files.hidden;
+ libraryDock.hidden=!visible;
+ if(!visible)return;
+ const title=state.title||state.sourceTitle||'مشغّل ملفاتي';
+ if($('libraryDockTitle').textContent!==title)$('libraryDockTitle').textContent=title;
+ const label=state.playing?'إيقاف مؤقت':state.done?'إعادة المقطع':'تشغيل';
+ if(dockToggle.getAttribute('aria-label')!==label){dockToggle.setAttribute('aria-label',label);dockToggle.firstElementChild.textContent=state.playing?'❚❚':'▶'}
+ if(document.activeElement!==dockSeek){dockSeek.max=state.duration||1;dockSeek.value=state.position||0}
+ dockSeek.disabled=!state.duration;
+ $('libraryDockElapsed').textContent=format(state.position);$('libraryDockDuration').textContent=format(state.duration);
+ for(const [id,step] of [['libraryDockPrevious',-1],['libraryDockNext',1]])$(id).disabled=!window.rajaLibraryPlayerNavigation?.can(state.libraryId,step);
+ const notice=$('lessonStatus').textContent;
+ const message=notice&&(!state.duration||!state.playing)?notice:'';
+ if($('libraryDockMessage').textContent!==message)$('libraryDockMessage').textContent=message;
+}
 let wasPlaying=null,listSignature='';
 function refresh(){
  const state=window.rajaLessons?.state()||{name:'كل صوتٍ له رَجْع',title:'ابدأ رحلة الاستماع',index:0,count:0,minutes:30,start:'05:00',position:0,duration:0,elapsed:0,playing:false,picture:false,active:false,done:false};
@@ -78,6 +103,7 @@ function refresh(){
    path.setAttribute('d',state.playing?'M8 4v16M16 4v16':'m8 4 12 8-12 8Z');svg.append(path);
   }
  }
+ refreshLibraryDock(state);
  const lessonStatus=$('lessonStatus').textContent;
  $('recorderMessage').textContent=lessonStatus&&(state?.active||state?.preparing)?lessonStatus:'';
 }
