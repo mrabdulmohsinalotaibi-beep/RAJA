@@ -20,7 +20,7 @@ const tone=Buffer.from(fs.readFileSync(path.join(__dirname,'fixtures/tone.mp3.ba
   await page.getByText('صوت من الجهاز.MP3',{exact:true}).waitFor();
   const stored=await page.evaluate(async()=>{const [item]=await window.rajaLibrary.items();const blob=await window.rajaLibrary.getBlob(item.id);return {mime:blob.type,bytes:[...new Uint8Array(await blob.arrayBuffer())]}});
   assert.equal(stored.mime,'audio/mpeg');assert.deepEqual(Buffer.from(stored.bytes),tone);
-  await page.getByRole('button',{name:'تشغيل',exact:true}).click();
+  await page.locator('#localItems [data-file-play]').click();
   await page.waitForFunction(()=>document.querySelector('#lessonAudio').currentTime>0);
   assert.equal(await page.locator('#lessonVideo').evaluate(e=>e.hidden),true);
   const nativeResume=await page.evaluate(async()=>{

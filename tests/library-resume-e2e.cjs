@@ -8,12 +8,12 @@ function wav(n){const b=Buffer.alloc(44+8000*2*n);b.write('RIFF');b.writeUInt32L
   p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));await p.route('**/api/auth/me',r=>r.fulfill({json:{configured:false,user:null}}));
   await p.goto('http://127.0.0.1:8792');await p.evaluate(()=>window.rajaLessonsReady);
   const openFiles=async()=>{await p.locator('#recorderMenu').click();await p.locator('.management-tabs [data-tab-button=files]').click()};
-  const play=()=>p.locator('.lib-item').getByRole('button',{name:'تشغيل',exact:true}).click();
+  const play=()=>p.locator('#localItems [data-file-play]').click();
   const pauseAt=async(t)=>await p.evaluate(t=>{const a=document.querySelector('#lessonAudio');a.currentTime=t;a.pause();a.dispatchEvent(new Event('timeupdate'));a.dispatchEvent(new Event('pause'))},t);
   const ready=()=>p.waitForFunction(()=>{const a=document.querySelector('#lessonAudio');return a.currentTime>0&&!a.paused});
   const expectAt=async(t)=>{await ready();const v=await p.locator('#lessonAudio').evaluate(a=>a.currentTime);assert.ok(v>=t-.15&&v<t+1.5,'expected resume near '+t+', got '+v)};
   await openFiles();await p.locator('#localImport').setInputFiles({name:'تجربة الاستئناف.wav',mimeType:'audio/wav',buffer:wav(40)});
-  await p.getByRole('button',{name:'أضف إلى قائمة',exact:true}).click();await p.locator('#libraryPlaylistName').fill('قائمة مستقلة');
+  await p.locator('#localItems .lib-options').click();await p.locator('#libraryItemMenu').getByRole('button',{name:'أضف إلى قائمة',exact:true}).click();await p.locator('#libraryPlaylistName').fill('قائمة مستقلة');
   await p.locator('#libraryPlaylistForm [type=submit]').click();await p.locator('#localStatus').filter({hasText:'أُضيف إلى'}).waitFor();
   await play();await ready();await pauseAt(11.5);
   await openFiles();await play();await expectAt(11.5);

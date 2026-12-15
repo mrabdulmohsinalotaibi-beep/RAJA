@@ -55,7 +55,7 @@ async function waitFor(fn){for(let n=0;n<300;n++){if(await fn())return;await sle
   await first.p.evaluate(()=>window.rajaCloudSync.sync());
   await first.p.getByRole('heading',{name:'تعديل دون إنترنت',exact:true}).waitFor();
   // Deletion propagates without a stale device resurrecting the file.
-  await first.p.getByRole('button',{name:'ملفاتي',exact:true}).click();await first.p.locator('#localItems .lib-item').getByRole('button',{name:'حذف',exact:true}).click();
+  await first.p.getByRole('button',{name:'ملفاتي',exact:true}).click();await first.p.locator('#localItems .lib-options').click();await first.p.locator('#libraryItemMenu').getByRole('button',{name:'حذف',exact:true}).click();
   await waitFor(()=>db.prepare('SELECT status FROM raja_cloud_files WHERE id=?').get(id).status==='deleted');
   await second.p.evaluate(()=>window.rajaCloudSync.sync());await waitFor(async()=>!(await second.p.evaluate(()=>window.rajaLibrary.items())).some(x=>x.id===id));
   // Existing anonymous data is imported only through the explicit account action.

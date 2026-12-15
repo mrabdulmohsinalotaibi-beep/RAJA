@@ -62,11 +62,12 @@ async function readBlobKeys(){
     r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);
   });
 }
-async function removeLocal(id){
+async function removeLocal(ids){
+  if(!Array.isArray(ids))ids=[ids];
   const d=await db();
   await new Promise((ok,no)=>{
     const tx=d.transaction(['items','blobs'],'readwrite');
-    tx.objectStore('items').delete(id);tx.objectStore('blobs').delete(id);
+    for(const id of ids){tx.objectStore('items').delete(id);tx.objectStore('blobs').delete(id);}
     tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
   });
 }
@@ -125,6 +126,7 @@ function button(label,callback,danger=false){
   return b;
 }
 async function showItem(item){
+  await window.rajaLessonsReady;
   if(window.rajaLessons){await window.rajaLessons.playLibraryItem(item);return}
   if(item.type==='youtube'){
     window.rajaShowPlayer?.();
@@ -149,10 +151,12 @@ async function exportItem(item){
   setTimeout(()=>URL.revokeObjectURL(u),60000);
   say('أُرسل الملف إلى التنزيلات. على الآيفون قد تحتاج اختيار «حفظ في الملفات».');
 }
-let playlistItem=null;
-function choosePlaylist(item){
+let playlistItems=[];
+function choosePlaylist(items){
+ if(!Array.isArray(items))items=[items];
+ if(!items.length)return;
  const dialog=$('libraryPlaylistDialog'),picker=$('libraryPlaylistSelect');
- playlistItem=item;$('libraryPlaylistItem').textContent=item.name;
+ playlistItems=items.slice();$('libraryPlaylistItem').textContent=items.length===1?items[0].name:items.length.toLocaleString('ar-SA')+' مقاطع محددة';
  picker.replaceChildren();
  for(const list of window.rajaLessons?.listOptions?.()||[]){const o=document.createElement('option');o.value=list.id;o.textContent=list.name;picker.append(o)}
  const create=document.createElement('option');create.value='new';create.textContent='＋ قائمة جديدة';picker.append(create);
@@ -164,36 +168,93 @@ $('libraryPlaylistSelect').onchange=()=>{
 };
 $('libraryPlaylistCancel').onclick=()=>$('libraryPlaylistDialog').close();
 $('libraryPlaylistForm').onsubmit=async e=>{
- e.preventDefault();if(!playlistItem)return;
+ e.preventDefault();if(!playlistItems.length)return;
+ const items=playlistItems.slice();
  const form=e.currentTarget,submit=form.querySelector('[type=submit]');if(submit.disabled)return;submit.disabled=true;
  try{
   await window.rajaLessonsReady;
-  const result=await window.rajaLessons.addLibraryItem(playlistItem.id,{listId:$('libraryPlaylistSelect').value,newName:$('libraryPlaylistName').value});
-  $('libraryPlaylistDialog').close();say(result.added?'أُضيف إلى «'+result.name+'» بدون نسخ الملف.':'المقطع موجود بالفعل في «'+result.name+'».');
+  const result=await window.rajaLessons.addLibraryItems(items.map(item=>item.id),{listId:$('libraryPlaylistSelect').value,newName:$('libraryPlaylistName').value});
+  $('libraryPlaylistDialog').close();
+  if(items.length===1)say(result.added?'أُضيف إلى «'+result.name+'» بدون نسخ الملف.':'المقطع موجود بالفعل في «'+result.name+'».');
+  else{say('أُضيف '+result.added.toLocaleString('ar-SA')+' إلى «'+result.name+'» بدون نسخ الملفات.'+(result.skipped?' الموجود مسبقًا: '+result.skipped.toLocaleString('ar-SA')+'.':''));endSelection();}
  }catch(error){$('libraryPlaylistStatus').textContent=error.message||'تعذرت الإضافة.'}
  finally{submit.disabled=false;}
 };
+let selectionMode=false,visibleItems=[],refreshVersion=0,bulkBusy=false;
+const selected=new Set(),numbers=new Intl.NumberFormat('ar-SA');
+function selectedItems(){return visibleItems.filter(item=>selected.has(item.id))}
+function selectionUI(){
+ const count=selected.size,all=visibleItems.length>0&&count===visibleItems.length,root=$('localItems');
+ root.classList.toggle('library-selecting',selectionMode);
+ $('librarySelectionBar').hidden=!visibleItems.length;
+ $('librarySelectToggle').textContent=selectionMode?'إلغاء التحديد':'تحديد';
+ $('librarySelectToggle').setAttribute('aria-pressed',String(selectionMode));
+ $('librarySelectAll').textContent=all?'إلغاء تحديد الكل':'تحديد الكل';
+ $('librarySelectAll').title=$('localSearch').value.trim()?'تحديد كل نتائج البحث الظاهرة':'تحديد كل المقاطع الظاهرة';
+ $('librarySelectionCount').textContent=selectionMode?numbers.format(count)+' محدد':'';
+ $('librarySelectedActions').hidden=!selectionMode||!count;
+ for(const id of ['librarySelectToggle','librarySelectAll','libraryBatchAdd','libraryBatchDelete'])$(id).disabled=bulkBusy;
+ for(const row of root.querySelectorAll('.lib-item')){
+  const key=row.dataset.libraryId,on=selected.has(key),box=row.querySelector('input');row.toggleAttribute('data-selected',on);
+  box.checked=on;box.hidden=!selectionMode;box.disabled=bulkBusy;
+  const play=row.querySelector('[data-file-play]');
+  play.setAttribute('aria-label',(selectionMode?'تحديد ':play.dataset.fileAction+' ')+play.title);
+  if(selectionMode)play.setAttribute('aria-pressed',String(on));else play.removeAttribute('aria-pressed');
+ }
+}
+function endSelection(){selected.clear();selectionMode=false;selectionUI()}
+function toggleItem(id,on){if(!bulkBusy){if(on)selected.add(id);else selected.delete(id);selectionUI()}}
+$('librarySelectToggle').onclick=()=>{if(selectionMode)endSelection();else{selectionMode=true;selectionUI()}};
+$('librarySelectAll').onclick=()=>{
+ if(selected.size===visibleItems.length){selected.clear();selectionUI();return}
+ selectionMode=true;for(const item of visibleItems)selected.add(item.id);selectionUI();
+};
+$('libraryBatchAdd').onclick=()=>choosePlaylist(selectedItems());
+async function deleteItems(items){
+ if(!items.length||bulkBusy)return;
+ const ask=items.length===1?'حذف هذا العنصر من مكتبة هذا الجهاز فقط؟':'حذف '+numbers.format(items.length)+' من العناصر المحددة من مكتبة هذا الجهاز فقط؟';
+ if(!confirm(ask+' قد تتأثر المقاطع المرتبطة بقوائم الاستماع.'))return;
+ bulkBusy=true;selectionUI();
+ try{await removeLocal(items.map(x=>x.id));endSelection();await refresh();window.dispatchEvent(new Event('raja-library-change'));say(items.length===1?'حُذف العنصر من هذا الجهاز فقط.':'حُذفت المقاطع المحددة من هذا الجهاز فقط.');}
+ catch(e){say(e.message||'لم يتم الحذف.',true)}
+ finally{bulkBusy=false;selectionUI()}
+}
+$('libraryBatchDelete').onclick=()=>void deleteItems(selectedItems());
+const menu=$('libraryItemMenu');
+$('libraryMenuClose').onclick=()=>menu.close();
+function openOptions(item){
+ $('libraryMenuName').textContent=item.name;
+ const actions=$('libraryMenuActions');
+ const action=(label,cb,danger=false)=>button(label,async()=>{menu.close();await cb()},danger);
+ actions.replaceChildren(action(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item)),action('أضف إلى قائمة',()=>choosePlaylist(item)));
+ if(item.type==='file')actions.append(action('حفظ في الملفات',()=>exportItem(item)));
+ actions.append(action('حذف',()=>deleteItems([item]),true));
+ menu.showModal();
+}
+menu.addEventListener('click',e=>{if(e.target!==menu)return;const a=menu.getBoundingClientRect();if(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom)menu.close()});
 async function refresh(){
-  const items=(await localItems()).sort((a,b)=>b.at-a.at);
-  const filtered=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
+  const version=++refreshVersion,items=(await localItems()).sort((a,b)=>b.at-a.at);
+  if(version!==refreshVersion)return;
+  visibleItems=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
+  const available=new Set(visibleItems.map(x=>x.id));for(const id of selected)if(!available.has(id))selected.delete(id);
   $('localCount').textContent=items.filter(x=>x.type==='file').length+' ملفات محفوظة • '+items.filter(x=>x.type==='youtube').length+' روابط يوتيوب';
-  const root=$('localItems');root.replaceChildren();
-  if(!filtered.length){const p=document.createElement('p');p.textContent='لا توجد عناصر في المكتبة أو نتائج مطابقة.';p.className='muted';root.append(p);}
-  for(const item of filtered){
-    const row=document.createElement('div');row.className='lib-item';
-    const copy=document.createElement('div');copy.className='lib-copy';
-    const strong=document.createElement('strong');strong.textContent=item.name;
-    const small=document.createElement('small');small.textContent=(item.type==='youtube'?'رابط مشاهدة فقط، وليس فيديو منزّلًا':fmt(item.size)+' — محفوظ على هذا الجهاز فقط')+' • '+new Date(item.at).toLocaleDateString('ar-SA');
-    copy.append(strong,small);
-    const actions=document.createElement('div');actions.className='line';
-    actions.append(button(item.type==='youtube'?'مشاهدة':'تشغيل',()=>showItem(item)),button('أضف إلى قائمة',()=>choosePlaylist(item)));
-    if(item.type==='file'){
-      actions.append(button('حفظ في الملفات',()=>exportItem(item)));
-    }
-    actions.append(button('حذف',async()=>{if(confirm('حذف هذا العنصر من مكتبة هذا الجهاز فقط؟')){await removeLocal(item.id);await refresh();window.dispatchEvent(new Event('raja-library-change'));say('حُذف العنصر من هذا الجهاز فقط.');}},true));
-    row.append(copy,actions);root.append(row);
+  const root=$('localItems'),frag=document.createDocumentFragment();
+  if(!visibleItems.length){const p=document.createElement('p');p.textContent='لا توجد عناصر في المكتبة أو نتائج مطابقة.';p.className='muted';p.setAttribute('role','listitem');frag.append(p);}
+  for(const item of visibleItems){
+    const row=document.createElement('div');row.className='lib-item';row.dataset.libraryId=item.id;row.setAttribute('role','listitem');
+    const box=document.createElement('input');box.type='checkbox';box.className='lib-select-check';box.setAttribute('aria-label','تحديد '+item.name);
+    box.onchange=()=>toggleItem(item.id,box.checked);
+    const play=button('',async()=>{if(selectionMode)toggleItem(item.id,!selected.has(item.id));else await showItem(item)});
+    play.className='lib-play';play.dataset.filePlay='';play.dataset.fileAction=item.type==='youtube'?'مشاهدة':'تشغيل';play.title=item.name;
+    const glyph=document.createElement('span');glyph.className='lib-play-mark';glyph.textContent='▶';glyph.setAttribute('aria-hidden','true');
+    const name=document.createElement('bdi');name.className='lib-title';name.textContent=item.name;
+    const meta=document.createElement('small');meta.textContent=item.type==='youtube'?'رابط يوتيوب':fmt(item.size);
+    play.append(glyph,name,meta);
+    const options=button('⋯',()=>openOptions(item));options.className='lib-btn lib-options';options.setAttribute('aria-label','خيارات '+item.name);options.setAttribute('aria-haspopup','dialog');
+    row.append(box,play,options);frag.append(row);
   }
-  if(navigator.storage?.estimate) {
+  root.replaceChildren(frag);selectionUI();
+  if(navigator.storage?.estimate){
     try{const e=await navigator.storage.estimate();$('localStorageUsage').textContent='المساحة المستخدمة للموقع: '+fmt(e.usage||0)+'؛ السعة المتاحة للمتصفح تختلف حسب الجهاز.';}catch{}
   }
 }
