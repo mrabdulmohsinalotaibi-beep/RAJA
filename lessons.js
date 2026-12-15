@@ -6,7 +6,7 @@ const audio=$('lessonAudio'),video=$('lessonVideo');
 let selectedId='',lists=[],scope='',library=[],active=null,media=null,objectURL='',yt=null,ytReady=null;
 let generation=0,transition=false,timer=null,lastSave=0,audioRearmTimer=null;
 let checkpoints={};
-const partJobs=new Map(),partPlans=new Map();
+const partJobs=new Map(),partPlans=new Map(),trackSortModes=new Map();
 const repeatMode=list=>[2,3,-1].includes(Number(list.repeatMode))?Number(list.repeatMode):0;
 const signature=list=>JSON.stringify([list.minutes,list.start,list.items.map(i=>[i.id,i.type,i.libraryId||i.videoId||i.url||''])]);
 const partMinutes=list=>Math.max(0,Number(list.partMinutes)||0);
@@ -84,7 +84,10 @@ function input(label,type,value){
 }
 function changeStructure(list,fn){
  if(active?.list===list){tick();save();if(active?.plan)stop()}
+ const before=new Set(list.items.map(item=>item.id));
  fn();
+ const stamp=Date.now();
+ for(const item of list.items)if(!before.has(item.id)&&!item.addedAt)item.addedAt=stamp;
  if(active?.list===list&&active.plan){active.plan=planFor(list);if(active.plan)active.partIndex=partPoint(list,active.plan,active.item.id,position()).index}
  if(active?.list===list&&!list.items.some(i=>i.id===active.item.id))stop();
  if(!checkpointFor(list)){delete checkpoints[list.id];list.cursor=core.first(list)}
@@ -186,7 +189,8 @@ function renderParts(list,plan){
 function render(){
  const root=$('lessonLists');root.replaceChildren();
  if($('lessonListCount'))$('lessonListCount').textContent=lists.length+' من 50 قائمة · موضع مستقل لكل قائمة';
- const availableIds=new Set(library.map(item=>item.id));
+ const libraryById=new Map(library.map(item=>[item.id,item]));
+ const availableIds=new Set(libraryById.keys());
  if(!lists.length){const p=document.createElement('p');p.textContent='أنشئ قائمة ثم أضف ملفات جهازك أو روابط دروسك.';root.append(p)}
  for(const list of lists){
   const box=document.createElement('article');box.className='lesson-list';box.dataset.lessonList=list.id;box.dataset.selected=String(list.id===selectedId);
@@ -222,7 +226,7 @@ function render(){
   const edit=button('تغيير موضع الاستماع',()=>today.open());edit.disabled=!list.items.length;
   options.append(edit,button('حذف القائمة',()=>{
    if(!confirm('حذف القائمة؟ تبقى ملفاتك الأصلية في ملفاتي.'))return;
-   if(active?.list===list)stop();delete checkpoints[list.id];lists=lists.filter(x=>x!==list);save();render();
+   if(active?.list===list)stop();delete checkpoints[list.id];trackSortModes.delete(list.id);lists=lists.filter(x=>x!==list);save();render();
   }));
   if(missing.length)options.append(button('إزالة المقاطع غير الموجودة هنا',()=>changeStructure(list,()=>{list.items=list.items.filter(i=>i.type!=='file'||availableIds.has(i.libraryId))})));
   const settings=document.createElement('form');settings.className='lesson-form';
@@ -272,6 +276,13 @@ function render(){
    changeStructure(list,()=>list.items.push({id:uid(),type:id?'youtube':'url',url:u.href,videoId:id,title:title.input.value.trim()}));
   };add.append(linkForm);morePanel.append(add);
   const tracks=document.createElement('details');tracks.className='lesson-tracks';const tracksTitle=document.createElement('summary');tracksTitle.textContent=(partMinutes(list)?'الملفات الأصلية (':'المقاطع (')+list.items.length+')';tracks.append(tracksTitle);
+  const rowMap=new Map(),trackControls=new Map();
+  const sortLabel=document.createElement('label');sortLabel.className='media-sort-label';sortLabel.textContent='فرز حسب';
+  const sort=document.createElement('select');sort.className='lesson-track-sort';sort.setAttribute('aria-label','فرز حسب في '+list.name);
+  for(const [value,label] of [['manual','ترتيب التشغيل'],...core.mediaSortOptions]){const o=document.createElement('option');o.value=value;o.textContent=label;sort.append(o)}
+  sort.value=trackSortModes.get(list.id)||'manual';sortLabel.append(sort);
+  const sortStatus=document.createElement('p');sortStatus.className='media-sort-status';sortStatus.setAttribute('role','status');sortStatus.hidden=true;
+  if(list.items.length>1)tracks.append(sortLabel,sortStatus);
   list.items.forEach((item,index)=>{
    const row=document.createElement('div');row.className='lesson-row';row.dataset.itemId=item.id;
    const progress=list.progress?.[item.id],isCurrent=current?.id===item.id;row.dataset.progress=isCurrent?'current':progress?.completed?'completed':'pending';
@@ -286,11 +297,38 @@ function render(){
    more.append(button('تغيير الموضع',()=>today.open(item.id)),up,down,button('تسمية',()=>{const name=prompt('اسم المقطع',item.title);if(name?.trim()){item.title=name.trim().slice(0,150);save();render()}}),button('حذف',()=>changeStructure(list,()=>list.items.splice(index,1))));
    const moveTo=targetId=>{const from=list.items.findIndex(i=>i.id===item.id),to=list.items.findIndex(i=>i.id===targetId);if(from>=0&&to>=0&&from!==to)changeStructure(list,()=>{const moved=list.items.splice(from,1)[0];list.items.splice(to,0,moved)})};
    const handle=button('⠿',()=>{});handle.className+=' lesson-drag';handle.setAttribute('aria-label','سحب لترتيب '+item.title);
-   handle.onpointerdown=e=>{e.preventDefault();handle.setPointerCapture?.(e.pointerId);row.dataset.dragging='true'};
+   handle.onpointerdown=e=>{if(sort.value!=='manual')return;e.preventDefault();handle.setPointerCapture?.(e.pointerId);row.dataset.dragging='true'};
    handle.onpointerup=e=>{delete row.dataset.dragging;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.lesson-row');if(target?.closest('[data-lesson-list]')?.dataset.lessonList===list.id)moveTo(target.dataset.itemId)};
    handle.onpointercancel=()=>{delete row.dataset.dragging};
    actions.append(playTrack,more);row.append(handle,copy,actions);tracks.append(row);
-  });morePanel.append(tracks);box.append(morePanel);root.append(box);
+   rowMap.set(item.id,row);trackControls.set(item.id,{handle,up,down,index});
+  });
+  let sortGeneration=0;
+  const mediaLibrary=window.rajaLibrary;
+  const durationOf=item=>Number(item.duration)||Number(list.progress?.[item.id]?.duration)||mediaLibrary.knownDuration?.(item.libraryId)||0;
+  function showTrackOrder(mode,waiting=false){
+   sortStatus.textContent=waiting?'جارٍ قراءة مدد الملفات على الجهاز…':core.durationSort(mode)&&list.items.some(x=>!durationOf(x))?'المقاطع التي لا تتوفر مدتها تظهر في النهاية.':'';
+   sortStatus.hidden=!sortStatus.textContent;
+   for(const item of core.sortMedia(list.items,mode,{name:x=>x.title,at:x=>x.addedAt||libraryById.get(x.libraryId)?.at,duration:durationOf})){
+    const controls=trackControls.get(item.id),manual=mode==='manual';
+    controls.handle.hidden=!manual;controls.up.hidden=!manual;controls.down.hidden=!manual;
+    tracks.append(rowMap.get(item.id));
+   }
+  }
+  async function applyTrackOrder(){
+   const mode=sort.value,serial=++sortGeneration;trackSortModes.set(list.id,mode);
+   const pending=core.durationSort(mode)?list.items.filter(x=>x.type==='file'&&availableIds.has(x.libraryId)&&!durationOf(x)).map(x=>x.libraryId):[];
+   const measure=tracks.open&&pending.length>0&&!!mediaLibrary.measureDurations;
+   showTrackOrder(mode,measure);
+   if(measure){
+    const current=()=>tracks.isConnected&&tracks.open&&sortGeneration===serial;
+    await mediaLibrary.measureDurations(pending,current);
+    if(current())showTrackOrder(mode);
+   }
+  }
+  sort.onchange=()=>void applyTrackOrder();tracks.ontoggle=()=>{if(tracks.open)void applyTrackOrder();else sortGeneration++};
+  if(sort.value!=='manual')showTrackOrder(sort.value);
+  morePanel.append(tracks);box.append(morePanel);root.append(box);
  }
 }
 function activateAudioSession(rearm=false){
@@ -535,6 +573,7 @@ function cleanList(raw,fileIdFor){
   if(!i||!safeId(i.id)||seen.has(i.id)||typeof i.title!=='string'||!i.title.trim())throw Error('توجد بيانات مقطع غير صالحة في النسخة.');
   seen.add(i.id);
   const out={id:i.id,title:i.title.slice(0,150),type:i.type,duration:number(i.duration)};
+  if(Number.isSafeInteger(i.addedAt)&&i.addedAt>0)out.addedAt=i.addedAt;
   if(i.type==='file'){
    if(!safeId(i.libraryId))throw Error('معرّف ملف غير صالح.');
    const ref=fileIdFor(i.libraryId);out.libraryId=ref?.id||i.libraryId;
@@ -636,7 +675,7 @@ window.rajaLessons={
    const item=found.get(id);
    if(existing.has(id)||item.type==='youtube'&&videos.has(item.videoId))continue;
    existing.add(id);if(item.type==='youtube')videos.add(item.videoId);
-   additions.push({id:uid(),type:item.type,libraryId:id,videoId:item.videoId,mime:item.mime,title:item.name});
+   additions.push({id:uid(),type:item.type,libraryId:id,videoId:item.videoId,mime:item.mime,title:item.name,addedAt:Date.now()});
   }
   if(list.items.length+additions.length>500)throw Error('المقاطع المحددة تتجاوز حد القائمة (500 مقطع).');
   if(!additions.length)return {added:0,skipped:keys.length,name:list.name};
@@ -713,7 +752,7 @@ $('lessonCreate').onsubmit=async e=>{
  if(!active){selectedId=created.id;try{localStorage.setItem(scope+':selected',selectedId)}catch{}}
  if(save()){
   const chosen=[...($('lessonFiles')?.files||[])];$('lessonName').value='';window.rajaShowListForm?.(false);render();
-  if(chosen.length){try{const result=await window.rajaLibrary.importFiles(chosen.slice(0,500).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})),{onProgress:message=>tell(message)});for(const i of result.items.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})))created.items.push({id:uid(),type:'file',libraryId:i.id,mime:i.mime,title:i.name});save();render();if(partMinutes(created))await prepareParts(created);tell('أُنشئت القائمة وأُضيفت '+result.items.length+' مقاطع. '+(result.skipped?'تم تخطي '+result.skipped+' ملفات مكررة. ':'')+result.errors.join(' '),!!result.errors.length)}catch(e){tell(e.message,true)}finally{$('lessonFiles').value=''}}
+  if(chosen.length){try{const result=await window.rajaLibrary.importFiles(chosen.slice(0,500).sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})),{onProgress:message=>tell(message)});for(const i of result.items.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true})))created.items.push({id:uid(),type:'file',libraryId:i.id,mime:i.mime,title:i.name,addedAt:Date.now()});save();render();if(partMinutes(created))await prepareParts(created);tell('أُنشئت القائمة وأُضيفت '+result.items.length+' مقاطع. '+(result.skipped?'تم تخطي '+result.skipped+' ملفات مكررة. ':'')+result.errors.join(' '),!!result.errors.length)}catch(e){tell(e.message,true)}finally{$('lessonFiles').value=''}}
   else tell('أُنشئت القائمة. أضف المقاطع أو اخترها من ملفاتي.');
  }
 };

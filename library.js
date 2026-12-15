@@ -1,6 +1,9 @@
 (() => {
 'use strict';
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), mediaCore=window.RajaLessons;
+const sortSelect=$('localSort');
+for(const [value,label] of mediaCore.mediaSortOptions){const o=document.createElement('option');o.value=value;o.textContent=label;sortSelect.append(o)}
+sortSelect.value='newest';
 const say = (s, bad=false) => { $('localStatus').textContent=s; $('localStatus').style.color=bad?'#9c363d':'#31634d'; };
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+' MB' : (n/1024).toFixed(0)+' KB';
 const MAX = 400*1048576;
@@ -209,11 +212,11 @@ $('libraryPlaylistForm').onsubmit=async e=>{
  }catch(error){$('libraryPlaylistStatus').textContent=error.message||'تعذرت الإضافة.'}
  finally{submit.disabled=false;}
 };
-let selectionMode=false,visibleItems=[],refreshVersion=0,bulkBusy=false;
+let selectionMode=false,visibleItems=[],playbackItems=[],refreshVersion=0,bulkBusy=false;
 let pickingRange=false,rangeStart=null;
 const selected=new Set(),numbers=new Intl.NumberFormat('ar-SA');
 function selectedItems(){return visibleItems.filter(item=>selected.has(item.id))}
-function libraryNeighbor(id,step){const i=visibleItems.findIndex(item=>item.id===id);return i<0?null:visibleItems[i+step]||null}
+function libraryNeighbor(id,step){const i=playbackItems.findIndex(item=>item.id===id);return i<0?null:playbackItems[i+step]||null}
 window.rajaLibraryPlayerNavigation={
  can:(id,step)=>Boolean(libraryNeighbor(id,step)),
  play:(id,step)=>{const item=libraryNeighbor(id,step);if(item)void showItem(item,{inline:true}).catch(e=>say(e.message||'تعذّر تشغيل المقطع',true))}
@@ -297,10 +300,50 @@ function openOptions(item){
  menu.showModal();
 }
 menu.addEventListener('click',e=>{if(e.target!==menu)return;const a=menu.getBoundingClientRect();if(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom)menu.close()});
+const measuredDurations=new Map(),durationJobs=new Map(),durationQueue=[];
+let durationActive=0;
+const knownDuration=id=>measuredDurations.get(id)||0;
+function measureDurations(ids,stillCurrent=()=>true){
+ const pending=[...new Set(ids)].filter(id=>id&&!measuredDurations.has(id));let index=0;
+ const next=async()=>{while(stillCurrent()&&index<pending.length)await measureDuration(pending[index++])};
+ return Promise.all(Array.from({length:Math.min(3,pending.length)},next));
+}
+function drainDurationQueue(){
+ while(durationActive<3&&durationQueue.length){
+  durationActive++;const {id,resolve}=durationQueue.shift();
+  readLocalDuration(id).catch(()=>null).then(value=>{measuredDurations.set(id,value);durationJobs.delete(id);resolve(value)})
+   .finally(()=>{durationActive--;drainDurationQueue()});
+ }
+}
+function measureDuration(id){
+ if(measuredDurations.has(id))return Promise.resolve(measuredDurations.get(id));
+ if(durationJobs.has(id))return durationJobs.get(id);
+ const work=new Promise(resolve=>durationQueue.push({id,resolve}));
+ durationJobs.set(id,work);drainDurationQueue();return work;
+}
+async function readLocalDuration(id){
+ const blob=await getBlob(id);if(!blob)return null;
+ const el=document.createElement(blob.type.startsWith('video/')?'video':'audio'),url=URL.createObjectURL(blob);
+ el.preload='metadata';
+ try{return await new Promise(resolve=>{
+  const timeout=setTimeout(()=>finish(null),4000);
+  const finish=value=>{clearTimeout(timeout);el.onloadedmetadata=el.onerror=null;resolve(value)};
+  el.onloadedmetadata=()=>finish(Number.isFinite(el.duration)&&el.duration>0?el.duration:null);
+  el.onerror=()=>finish(null);el.src=url;el.load();
+ })}finally{el.removeAttribute('src');el.load();URL.revokeObjectURL(url)}
+}
 async function refresh(){
   const version=++refreshVersion,items=(await localItems()).sort((a,b)=>b.at-a.at);
   if(version!==refreshVersion)return;
-  const filtered=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
+  const query=$('localSearch').value.trim().toLowerCase();
+  playbackItems=items.filter(x=>x.name.toLowerCase().includes(query));
+  const mode=sortSelect.value,durationMode=mediaCore.durationSort(mode);
+  const pending=durationMode?playbackItems.filter(item=>item.type==='file'&&!measuredDurations.has(item.id)).map(item=>item.id):[];
+  const filtered=mediaCore.sortMedia(playbackItems,mode,{duration:item=>knownDuration(item.id)});
+  const status=$('localSortStatus');
+  status.textContent=pending.length?'جارٍ قراءة مدد الملفات على الجهاز…':durationMode&&filtered.some(item=>!knownDuration(item.id))?'المقاطع التي لا تتوفر مدتها تظهر في النهاية.':'';
+  status.hidden=!status.textContent;
+  if(pending.length)void measureDurations(pending,()=>version===refreshVersion).then(()=>{if(version===refreshVersion)return refresh()}).catch(e=>say(e.message,true));
   if(pickingRange&&(filtered.length!==visibleItems.length||filtered.some((item,i)=>item.id!==visibleItems[i].id)))cancelRange();
   visibleItems=filtered;
   const available=new Set(visibleItems.map(x=>x.id));for(const id of selected)if(!available.has(id))selected.delete(id);
@@ -315,7 +358,8 @@ async function refresh(){
     play.className='lib-play';play.dataset.filePlay='';play.dataset.fileAction=item.type==='youtube'?'مشاهدة':'تشغيل';play.title=item.name;
     const glyph=document.createElement('span');glyph.className='lib-play-mark';glyph.textContent='▶';glyph.setAttribute('aria-hidden','true');
     const name=document.createElement('bdi');name.className='lib-title';name.textContent=item.name;
-    const meta=document.createElement('small');meta.textContent=item.type==='youtube'?'رابط يوتيوب':fmt(item.size);
+    const meta=document.createElement('small');const seconds=knownDuration(item.id);
+    meta.textContent=item.type==='youtube'?'رابط يوتيوب':durationMode&&seconds?Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0'):fmt(item.size);
     play.append(glyph,name,meta);
     const options=button('⋯',()=>openOptions(item));options.className='lib-btn lib-options';options.setAttribute('aria-label','خيارات '+item.name);options.setAttribute('aria-haspopup','dialog');
     row.append(box,play,options);frag.append(row);
@@ -377,6 +421,7 @@ for(const id of ['localImport','file']){
 }
 window.rajaSaveCurrentLink=saveCurrent;
 $('localSearch').addEventListener('input',()=>refresh().catch(e=>say(e.message,true)));
+sortSelect.onchange=()=>{if(pickingRange)cancelRange();void refresh().catch(e=>say(e.message,true))};
 $('persistStorage').addEventListener('click',async()=>{
   try{const granted=await navigator.storage?.persist?.();say(granted?'قبل المتصفح طلب الاحتفاظ ببيانات الموقع؛ احتفظ بنسخة احتياطية رغم ذلك.':'لم يضمن المتصفح استمرار حفظ البيانات؛ احفظ نسخة في ملفات جهازك.');}
   catch{say('لم يتمكن المتصفح من تثبيت التخزين.',true);}
@@ -410,7 +455,7 @@ function setProgress(stage, bytes=0, total=0){
 async function getBlob(id){return (await read('blobs',id))?.blob||null}
 window.rajaLibrary={
  items:localItems,rawItems:()=>read('items'),rawBlob:async id=>(await read('blobs',id))?.blob,
- getBlob,importFiles,mediaAccept:MEDIA_ACCEPT,
+ getBlob,importFiles,mediaAccept:MEDIA_ACCEPT,knownDuration,measureDurations,
  async source(id){
   const item=await read('items',id),stored=await read('blobs',id);
   if(!item||item.deleted)throw Error('المقطع غير موجود في مكتبة هذا الجهاز.');
