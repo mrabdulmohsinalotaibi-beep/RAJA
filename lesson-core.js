@@ -34,6 +34,17 @@ function partIndex(plan,value,preferred=null){
  return Math.max(0,Math.min(plan.count-1,Math.floor((n+.000001)/plan.size)));
 }
 function sourceAt(plan,value){const n=Math.max(0,Math.min(plan.total,Number(value)||0));const source=plan.sources.find(s=>n<s.end-.000001)||plan.sources.at(-1);return source?{id:source.id,offset:Math.max(0,Math.min(source.duration,n-source.start))}:null}
-const api={dayKey,ensureDay,remember,first,parts,partBounds,absolute,partIndex,sourceAt};
+const mediaCollator=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
+const mediaSortOptions=[['name','الاسم: أ–ي'],['newest','الأحدث إضافة'],['oldest','الأقدم إضافة'],['shortest','المدة: الأقصر أولًا'],['longest','المدة: الأطول أولًا']];
+const durationSort=mode=>mode==='shortest'||mode==='longest';
+function sortMedia(items,mode,{name=x=>x.name,at=x=>x.at,duration=x=>x.duration}={}){
+ const values=[...items],known=x=>Number.isFinite(x)&&x>0;
+ if(mode==='name')return values.sort((a,b)=>mediaCollator.compare(name(a),name(b)));
+ const read=durationSort(mode)?duration:mode==='oldest'||mode==='newest'?at:null;
+ if(!read)return values;
+ const direction=mode==='newest'||mode==='longest'?-1:1;
+ return values.map(item=>({item,n:read(item)})).sort((a,b)=>known(a.n)&&known(b.n)?direction*(a.n-b.n):Number(known(b.n))-Number(known(a.n))).map(x=>x.item);
+}
+const api={dayKey,ensureDay,remember,first,parts,partBounds,absolute,partIndex,sourceAt,mediaSortOptions,durationSort,sortMedia};
 if(typeof module!=='undefined')module.exports=api;else root.RajaLessons=api;
 })(typeof window!=='undefined'?window:globalThis);
