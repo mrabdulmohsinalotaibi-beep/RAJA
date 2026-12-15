@@ -10,6 +10,28 @@ const partJobs=new Map(),partPlans=new Map(),trackSortModes=new Map(),expandedTr
 const repeatMode=list=>[2,3,-1].includes(Number(list.repeatMode))?Number(list.repeatMode):0;
 const signature=list=>JSON.stringify([list.minutes,list.start,list.items.map(i=>[i.id,i.type,i.libraryId||i.videoId||i.url||''])]);
 const partMinutes=list=>Math.max(0,Number(list.partMinutes)||0);
+const trackSort=list=>trackSortModes.get(list.id)||'manual';
+const trackDuration=(list,item)=>Number(item.duration)||Number(list.progress?.[item.id]?.duration)||window.rajaLibrary.knownDuration?.(item.libraryId)||0;
+function orderedTracks(list){
+ const mode=trackSort(list);if(mode==='manual')return list.items;
+ const files=new Map(library.map(item=>[item.id,item]));
+ return core.sortMedia(list.items,mode,{name:x=>x.title,at:x=>x.addedAt||files.get(x.libraryId)?.at,duration:x=>trackDuration(list,x)});
+}
+function neighbor(list,item,step,plan=null){
+ const items=plan?list.items:orderedTracks(list),index=items.findIndex(i=>i.id===item.id);
+ return index<0?null:items[index+step]||null;
+}
+function startTrack(list,restart=false){
+ const sorting=trackSort(list)!=='manual',saved=checkpointFor(list);
+ const cursor=list.items.find(i=>i.id===list.cursor?.id);
+ if(!restart&&saved&&(!sorting||!saved.done))return list.items.find(i=>i.id===saved.itemId);
+ if(!restart&&cursor&&(!sorting||!saved&&Number(list.cursor?.offset)>0))return cursor;
+ return orderedTracks(list)[0];
+}
+function saveTrackSorts(){
+ if(!scope)return;
+ try{localStorage.setItem(scope+':track-sorts',JSON.stringify(Object.fromEntries(trackSortModes)))}catch{}
+}
 function planFor(list){
  if(!partMinutes(list)||!list.items.length||list.items.some(i=>!Number.isFinite(i.duration)||i.duration<=0))return null;
  const key=JSON.stringify([partMinutes(list),list.items.map(i=>[i.id,i.duration])]);const cached=partPlans.get(list.id);if(cached?.key===key)return cached.plan;
@@ -61,7 +83,7 @@ function capturePosition(){
  if(!Number.isFinite(t)||!Number.isFinite(d)||d<=0)return;
  const elapsed=listeningDay(a.list).listened;rememberTrack(a.list,a.item,t,d,t>=d-.025);
  const record={listId:a.list.id,itemId:a.item.id,position:t,offset:0,spent:elapsed,elapsed,duration:d,dayKey:a.day.key,signature:signature(a.list),done:a.done,history:a.history,at:Date.now()};
- if(t>=d-0.025&&!a.done){const next=a.list.items[a.list.items.findIndex(i=>i.id===a.item.id)+1];if(next)Object.assign(record,{itemId:next.id,position:0,offset:0,spent:elapsed,duration:0})}
+ if(t>=d-0.025&&!a.done&&!a.inline){const next=neighbor(a.list,a.item,1,a.plan);if(next)Object.assign(record,{itemId:next.id,position:0,offset:0,spent:elapsed,duration:0})}
  if(a.plan){const p=partPoint(a.list,a.plan,a.item.id,t,a.partIndex);Object.assign(record,{partKey:a.plan.key,partIndex:a.partIndex,partPosition:p.position,repeatMode:repeatMode(a.list),repeatIteration:a.repeatIteration||1});recordPart(a.list,a.plan,a.partIndex,p.position,a.done)}
  if(!lists.some(l=>l.id===a.list.id))record.previewList=a.list;
  checkpoints[a.list.id]=record;
@@ -202,13 +224,13 @@ function render(){
   if(list.id===selectedId&&checkpointFor(list)){const last=document.createElement('small');last.className='lesson-last-list';last.textContent='آخر استماع';nameRow.append(last)}
   const desc=document.createElement('p');desc.className='raja-tip';
   copy.append(nameRow,desc);header.append(copy);box.append(header);
-  const plan=planFor(list);
-  const day=listeningDay(list),saved=checkpointFor(list),current=list.items.find(i=>i.id===(saved?.itemId||list.cursor?.id));
+  const plan=planFor(list),sorted=trackSort(list)!=='manual';
+  const day=listeningDay(list),saved=checkpointFor(list),current=startTrack(list);
   const missing=list.items.filter(item=>item.type==='file'&&!availableIds.has(item.libraryId));
   const next=current||list.items[0],unavailable=!!next&&missing.includes(next);
-  const position=saved?.position??list.cursor?.offset??0;
-  const resumable=!!(current&&!unavailable&&!saved?.done&&(saved||position>0||current!==list.items[0]));
-  const part=plan&&next?partPoint(list,plan,next.id,position):null;
+  const position=saved?.itemId===current?.id?saved.position:list.cursor?.id===current?.id?list.cursor.offset:0;
+  const resumable=!!(current&&!unavailable&&!saved?.done&&(saved||position>0||!sorted&&current!==list.items[0]));
+  const part=!sorted&&plan&&next?partPoint(list,plan,next.id,position):null;
   desc.textContent=!next?'ما أضفت مقاطع لهذه القائمة بعد.':list.items.length+' مقاطع'+(plan?' · '+plan.count+' أجزاء':'')+(goal(list)?' · '+(day.listened>=goal(list)*60?'أكملت هدف اليوم ✓':'استمعت اليوم '+fmt(day.listened)):'');
   if(resumable||unavailable||saved?.done){
    const where=document.createElement('p');where.className='lesson-where';
@@ -233,7 +255,7 @@ function render(){
   };
   const manage=button('⋯',()=>openSheet('خيارات القائمة',menu));manage.className='org-btn lesson-kebab';manage.setAttribute('aria-label','خيارات القائمة: '+list.name);manage.setAttribute('aria-haspopup','dialog');header.append(manage);
   const controls=document.createElement('div');controls.className='org-actions lesson-card-actions';
-  const action=!next?'أضف مقاطع':unavailable?'راجع الملفات':saved?.done?(part?'إعادة الجزء':'إعادة المقطع'):resumable?'كمّل من '+fmt(part?.position??position):'تشغيل القائمة';
+  const action=!next?'أضف مقاطع':unavailable?'راجع الملفات':!sorted&&saved?.done?(part?'إعادة الجزء':'إعادة المقطع'):resumable?'كمّل من '+fmt(part?.position??position):'تشغيل القائمة';
   const play=button(action,()=>{
    if(!next){openSheet('إضافة مقاطع',add);return}
    if(unavailable){setTracks(true);tracks.scrollIntoView({block:'nearest'});return}
@@ -244,12 +266,13 @@ function render(){
   const menu=document.createElement('div');menu.className='lesson-sheet-menu';
   menu.append(menuItem('＋','إضافة مقاطع',()=>openSheet('إضافة مقاطع',add)),menuItem('⚙','إعدادات القائمة',()=>openSheet('إعدادات القائمة',settings)));
   const edit=menuItem('◷','تغيير موضع الاستماع',()=>{openSheet('تغيير موضع الاستماع',today.form);today.open()});edit.disabled=!list.items.length;menu.append(edit);
+  if(list.items.length>1&&saved)menu.append(menuItem('▶','تشغيل من أول القائمة',()=>{options.close();return start(list,{fromFirst:true})}));
   if(partMinutes(list)&&!plan&&list.items.length&&!unavailable)menu.append(menuItem('◫','تجهيز الأجزاء',()=>{options.close();return prepareParts(list)}));
   if(missing.length)menu.append(menuItem('×','إزالة المقاطع غير الموجودة هنا',()=>{options.close();changeStructure(list,()=>{list.items=list.items.filter(i=>i.type!=='file'||availableIds.has(i.libraryId))})}));
   menu.append(menuItem('×','حذف القائمة',()=>{
    if(!confirm('حذف القائمة؟ تبقى ملفاتك الأصلية في ملفاتي.'))return;
    options.close();
-   if(active?.list===list)stop();delete checkpoints[list.id];trackSortModes.delete(list.id);expandedTracks.delete(list.id);lists=lists.filter(x=>x!==list);save();render();
+   if(active?.list===list)stop();delete checkpoints[list.id];trackSortModes.delete(list.id);saveTrackSorts();expandedTracks.delete(list.id);lists=lists.filter(x=>x!==list);save();render();
   },true));
   const caution=document.createElement('p');caution.className='raja-tip';caution.textContent='يُطلب التأكيد قبل الحذف، وتبقى الملفات الأصلية في «ملفاتي».';menu.append(caution);
   const settings=document.createElement('form');settings.className='lesson-form';
@@ -315,13 +338,13 @@ function render(){
   const sortLabel=document.createElement('label');sortLabel.className='media-sort-label';sortLabel.textContent='فرز حسب';
   const sort=document.createElement('select');sort.className='lesson-track-sort';sort.setAttribute('aria-label','فرز حسب في '+list.name);
   for(const [value,label] of [['manual','ترتيب التشغيل'],...core.mediaSortOptions]){const o=document.createElement('option');o.value=value;o.textContent=label;sort.append(o)}
-  sort.value=trackSortModes.get(list.id)||'manual';sortLabel.append(sort);
+  sort.value=trackSort(list);sortLabel.append(sort);
   const sortStatus=document.createElement('p');sortStatus.className='media-sort-status';sortStatus.setAttribute('role','status');sortStatus.hidden=true;
   if(list.items.length>1){trackHeader.append(sortLabel);tracks.append(sortStatus)}
   list.items.forEach((item,index)=>{
    const row=document.createElement('div');row.className='lesson-row';row.dataset.itemId=item.id;
-   const progress=list.progress?.[item.id],isCurrent=current?.id===item.id;row.dataset.progress=isCurrent?'current':progress?.completed?'completed':'pending';
-   const t=document.createElement('strong');t.dir='auto';t.textContent=(index+1)+'. '+item.title+(item.type==='file'&&!availableIds.has(item.libraryId)?' — غير محفوظ على هذا الجهاز':'');
+   const progress=list.progress?.[item.id],isCurrent=current?.id===item.id&&(!!saved||position>0);row.dataset.progress=isCurrent?'current':progress?.completed?'completed':'pending';
+   const t=document.createElement('strong');t.dir='auto';
    const badge=document.createElement('small');badge.className='lesson-track-status';badge.textContent=isCurrent?'◉ وصلت هنا · '+fmt(saved?.position??list.cursor?.offset):progress?.completed?'✓ تم الاستماع':progress?.position?'توقفت عند '+fmt(progress.position):'لم تبدأ بعد';
    const copy=document.createElement('div');copy.className='lesson-track-copy';copy.append(t,badge);
    const actions=document.createElement('div');actions.className='org-actions';
@@ -341,23 +364,24 @@ function render(){
    playTrack.textContent='▶';playTrack.className+=' lesson-play-track';playTrack.setAttribute('aria-label','تشغيل '+item.title);
    const trackDuration=document.createElement('small');trackDuration.className='lesson-track-length';trackDuration.dir='ltr';trackDuration.hidden=true;
    actions.append(trackDuration,handle,more);row.append(playTrack,copy,actions);tracks.append(row);
-   rowMap.set(item.id,row);trackControls.set(item.id,{handle,up,down,trackDuration});
+   rowMap.set(item.id,row);trackControls.set(item.id,{handle,up,down,trackDuration,title:t});
   });
   let sortGeneration=0;
   const mediaLibrary=window.rajaLibrary;
-  const durationOf=item=>Number(item.duration)||Number(list.progress?.[item.id]?.duration)||mediaLibrary.knownDuration?.(item.libraryId)||0;
+  const durationOf=item=>trackDuration(list,item);
   function showTrackOrder(mode,waiting=false){
    sortStatus.textContent=waiting?'جارٍ قراءة مدد الملفات على الجهاز…':core.durationSort(mode)&&list.items.some(x=>!durationOf(x))?'المقاطع التي لا تتوفر مدتها تظهر في النهاية.':'';
    sortStatus.hidden=!sortStatus.textContent;
-   for(const item of core.sortMedia(list.items,mode,{name:x=>x.title,at:x=>x.addedAt||libraryById.get(x.libraryId)?.at,duration:durationOf})){
+   for(const [index,item] of orderedTracks(list).entries()){
     const controls=trackControls.get(item.id),manual=mode==='manual';
+    controls.title.textContent=(index+1)+'. '+item.title+(item.type==='file'&&!availableIds.has(item.libraryId)?' — غير محفوظ على هذا الجهاز':'');
     controls.handle.hidden=!manual;controls.up.hidden=!manual;controls.down.hidden=!manual;
     const seconds=durationOf(item);controls.trackDuration.hidden=!seconds;controls.trackDuration.textContent=seconds?fmt(seconds):'';
     tracks.append(rowMap.get(item.id));
    }
   }
   async function applyTrackOrder(){
-   const mode=sort.value,serial=++sortGeneration;trackSortModes.set(list.id,mode);
+   const mode=sort.value,serial=++sortGeneration;
    const pending=core.durationSort(mode)?list.items.filter(x=>x.type==='file'&&availableIds.has(x.libraryId)&&!durationOf(x)).map(x=>x.libraryId):[];
    const measure=!tracks.hidden&&pending.length>0&&!!mediaLibrary.measureDurations;
    showTrackOrder(mode,measure);
@@ -367,7 +391,12 @@ function render(){
     if(current())showTrackOrder(mode);
    }
   }
-  sort.onchange=()=>void applyTrackOrder();
+  sort.onchange=()=>{
+   trackSortModes.set(list.id,sort.value);saveTrackSorts();
+   // Refresh the card's start/resume label and first-file status.
+   render();
+   Array.from(root.children).find(card=>card.dataset.lessonList===list.id)?.querySelector('.lesson-track-sort')?.focus({preventScroll:true});
+  };
   box.append(tracks);if(plan)box.append(renderParts(list,plan));root.append(box);
   setTracks(expandedTracks.has(list.id)&&!!next);
  }
@@ -474,8 +503,15 @@ function tick(ended=false){
   pause();save();tell('اكتمل الجزء '+(a.partIndex+1)+' من '+a.plan.count+'. أعده أو انتقل للجزء التالي بحرية.');return;
  }
  if(ended||t>=d-.025){
-  const index=a.list.items.findIndex(i=>i.id===a.item.id);
-  if(index+1<a.list.items.length){save();transition=true;void openItem(a.list.items[index+1],0).catch(fail)}
+  if(a.inline){
+   const nav=window.rajaLibraryPlayerNavigation;
+   if(nav?.can(a.item.libraryId,1)){
+    save();transition=true;void nav.play(a.item.libraryId,1).catch(e=>{if(active===a)fail(e)});return;
+   }
+   a.done=true;pause();save();tell('وصلت إلى آخر مقطع في العرض.');return;
+  }
+  const next=neighbor(a.list,a.item,1,a.plan);
+  if(next){save();transition=true;void openItem(next,0).catch(fail)}
   else{a.done=true;pause();save();tell('اكتملت القائمة. يمكنك اختيار أي مقطع أو إعادة المقطع الحالي.')}
  }
 }
@@ -532,7 +568,7 @@ async function openItem(item,offset,playFrom=offset,autoplay=true){
    if(active?.pendingPlay&&active.wantPlaying===false){player.pause();return}
    if(active)active.wantPlaying=true;
    $('lessonPause').textContent='إيقاف مؤقت';
-   if(active?.done)void start(active.list,{...(active.plan?{partIndex:active.partIndex}:{replay:true}),inline:active.inline});else activateAudioSession(true);
+   if(active?.done)void start(active.list,{...(active.plan?{partIndex:active.partIndex}:{itemId:active.item.id,at:0}),inline:active.inline});else activateAudioSession(true);
   };
   player.onpause=()=>{if(!player.paused)return;if(active&&!player.ended&&player.currentTime<player.duration-.025)active.wantPlaying=false;$('lessonPause').textContent='متابعة';tick();save()};
   player.src=src;player.load();timer=setInterval(()=>tick(),200);
@@ -550,13 +586,13 @@ function showStartError(message,inline){
  if(inline)$('localStatus').textContent=message;
  else window.rajaSwitchTab?.('organizer');
 }
-async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPart=0,inline=false}={}){
+async function start(list,{itemId=null,at=null,replay=false,partIndex=null,atPart=0,inline=false,fromFirst=false}={}){
  stop();if(!list.items.length)return;const request=generation;
- let plan=null;try{plan=await prepareParts(list)}catch(e){showStartError(e.message,inline);return}if(request!==generation)return;
+ let plan=null;try{if(!inline&&(trackSort(list)==='manual'||partIndex!==null))plan=await prepareParts(list)}catch(e){showStartError(e.message,inline);return}if(request!==generation)return;
  const day=listeningDay(list),point=checkpointFor(list);
- let item=list.items.find(i=>i.id===(itemId||point?.itemId||list.cursor?.id))||list.items[0];
+ let item=list.items.find(i=>i.id===itemId)||startTrack(list,fromFirst);
  const available=new Set((await window.rajaLibrary.items()).map(i=>i.id));if(request!==generation)return;
- let offset=at??(replay||point?.done?0:point?.itemId===item.id?point.position:list.cursor?.id===item.id?list.cursor.offset:0),chosenPart=null;
+ let offset=at??(fromFirst||replay||point?.done?0:point?.itemId===item.id?point.position:list.cursor?.id===item.id?list.cursor.offset:0),chosenPart=null;
  if(plan){
   const remembered=partPoint(list,plan,item.id,at??(point?.itemId===item.id?point.position:offset));
   chosenPart=partIndex===null?remembered.index:Math.max(0,Math.min(plan.count-1,Math.floor(partIndex)||0));
@@ -729,10 +765,11 @@ window.rajaLessons={
  state(){
   const list=active?.list||selectedList();
   if(!list)return null;
-  const day=listeningDay(list),saved=checkpointFor(list),item=active?.item||list.items.find(i=>i.id===(saved?.itemId||list.cursor?.id))||list.items[0];
+  const day=listeningDay(list),saved=checkpointFor(list),item=active?.item||startTrack(list);
   const current=list.progress?.[item?.id];
-  const plan=active?.plan||planFor(list),p=plan?partPoint(list,plan,item?.id,active?position():saved?.position??list.cursor?.offset??0,active?.partIndex??null):null;
-  return {repeatMode:repeatMode(list),repeatIteration:active?.repeatIteration||saved?.repeatIteration||1,preparing:partJobs.has(list.id),totalDuration:plan?.total||0,segmented:!!p,partMinutes:partMinutes(list),sourceTitle:item?.title||'',sourceIndex:list.items.indexOf(item)+1,sourceCount:list.items.length,listId:list.id,name:list.name,title:p?'الجزء '+(p.index+1)+' — '+(item?.title||list.name):item?.title||'أضف مقاطعك إلى القائمة',index:p?p.index+1:list.items.findIndex(i=>i.id===item?.id)+1,count:p?plan.count:list.items.length,
+  const plan=active?active.plan:trackSort(list)==='manual'?planFor(list):null,p=plan?partPoint(list,plan,item?.id,active?position():saved?.position??list.cursor?.offset??0,active?.partIndex??null):null;
+  const sourceOrder=plan?list.items:orderedTracks(list),index=sourceOrder.indexOf(item)+1;
+  return {repeatMode:repeatMode(list),repeatIteration:active?.repeatIteration||saved?.repeatIteration||1,preparing:partJobs.has(list.id),totalDuration:plan?.total||0,segmented:!!p,partMinutes:partMinutes(list),sourceTitle:item?.title||'',sourceIndex:index,sourceCount:list.items.length,listId:list.id,name:list.name,title:p?'الجزء '+(p.index+1)+' — '+(item?.title||list.name):item?.title||'أضف مقاطعك إلى القائمة',index:p?p.index+1:index,count:p?plan.count:list.items.length,
    minutes:goal(list),start:list.start,position:p?p.position:active?position():saved?.position??list.cursor?.offset??0,duration:p?p.duration:active?duration():saved?.duration||current?.duration||0,
    elapsed:day.listened,goalReached:!!goal(list)&&day.listened>=goal(list)*60,resumable:!active&&!!saved,libraryId:active?.item?.libraryId||null,inline:!!active?.inline,
    playing:!!active&&!active.done&&(media?!media.paused:yt?.getPlayerState?.()===1),
@@ -742,28 +779,28 @@ window.rajaLessons={
   if(!active){const list=selectedList();if(list?.items.length)return start(list);window.rajaSwitchTab?.('organizer');tell('أنشئ قائمة وأضف دروسك أولًا.');return}
   if(active.done||media?.paused||yt?.getPlayerState?.()===2)return resume();pause();
  },
- replay(){if(active)return start(active.list,{...(active.plan?{partIndex:active.partIndex}:{replay:true}),inline:active.inline});const list=selectedList();if(list)return start(list,{replay:true})},
+ replay(){if(active)return start(active.list,{...(active.plan?{partIndex:active.partIndex}:{itemId:active.item.id,at:0}),inline:active.inline});const list=selectedList();if(list)return start(list,{replay:true})},
  seek:seekTo,seekBy,
  async step(direction){
   if(transition)return;
   const list=active?.list||selectedList();if(!list?.items.length)return;
-  const plan=active?.plan||planFor(list);
+  if(active?.inline){try{return await window.rajaLibraryPlayerNavigation?.play(active.item.libraryId,direction>0?1:-1)}catch(e){fail(e);return}}
+  const plan=active?active.plan:trackSort(list)==='manual'?planFor(list):null;
   if(plan){const saved=checkpointFor(list),p=partPoint(list,plan,active?.item.id||saved?.itemId||list.cursor?.id,active?position():saved?.position??list.cursor?.offset??0,active?.partIndex??null);const next=p.index+(direction>0?1:-1);if(next>=0&&next<plan.count)return start(list,{partIndex:next});if(direction<0)return start(list,{partIndex:0});tell('أنت عند آخر جزء في القائمة.');return}
-  const item=active?.item||list.items.find(i=>i.id===(checkpointFor(list)?.itemId||list.cursor?.id))||list.items[0];
-  const index=list.items.indexOf(item),next=list.items[index+(direction>0?1:-1)];
+  const item=active?.item||startTrack(list),next=neighbor(list,item,direction>0?1:-1);
   if(next)return start(list,{itemId:next.id,at:0});
   if(direction<0)return start(list,{itemId:item.id,at:0});
   tell('أنت عند آخر مقطع في القائمة.');
  },
  stop,
- async playLibraryItem(item,{inline=false}={}){
+ async playLibraryItem(item,{inline=false,restart=false}={}){
   const same=i=>i.libraryId===item.id;
-  if(active&&!active.done&&same(active.item)&&(!inline||active.inline)){
+  if(!restart&&active&&!active.done&&same(active.item)&&(!inline||active.inline)){
    if(!inline)window.rajaRecorderHome?.();
    if(media?.paused||yt?.getPlayerState?.()===2)return resume();
    return;
   }
-  const savedIn=list=>{const point=checkpointFor(list);return point&&!point.done&&list.items.some(i=>i.id===point.itemId&&same(i))};
+  const savedIn=list=>{const point=checkpointFor(list);return !restart&&point&&!point.done&&(!point.duration||point.position<point.duration-.025)&&list.items.some(i=>i.id===point.itemId&&same(i))};
   const inLists=lists.filter(l=>l.items.some(same)),selected=selectedList();
   if(selected?.id==='preview-'+item.id&&savedIn(selected))return start(selected,{inline});
   // Keep each list's progress separate. Prefer the selected list, then a list with a bookmark.
@@ -771,7 +808,7 @@ window.rajaLessons={
   if(found){
    if(savedIn(found))return start(found,{inline});
    const track=found.items.find(same),progress=found.progress?.[track.id],p=Number(progress?.position);
-   const at=!progress?.completed&&Number.isFinite(p)&&p>=0&&(!progress?.duration||p<progress.duration-.025)?p:0;
+   const at=!restart&&!progress?.completed&&Number.isFinite(p)&&p>=0&&(!progress?.duration||p<progress.duration-.025)?p:0;
    return start(found,{itemId:track.id,at,inline});
   }
   const list={id:'preview-'+item.id,name:'ملفاتي',minutes:720,start:'05:00',items:[{id:item.id,type:item.type,libraryId:item.id,videoId:item.videoId,mime:item.mime,title:item.name}]};
@@ -816,6 +853,7 @@ window.rajaLessonsReady=(async()=>{
  const auth=await window.rajaAuthReady;
  if(auth?.configured&&!auth.user?.id&&!auth.guestAllowed)return;
  scope='raja-lessons-v1-'+(auth?.user?.id?auth.user.id:'local');
+ try{const modes=JSON.parse(localStorage.getItem(scope+':track-sorts')||'{}');for(const [id,mode] of Object.entries(modes))if(safeId(id)&&core.mediaSortOptions.some(([value])=>value===mode))trackSortModes.set(id,mode)}catch{}
  try{selectedId=localStorage.getItem(scope+':selected')||'';const stored=JSON.parse(localStorage.getItem(scope+':positions')||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))checkpoints=stored}catch{}
  try{const stored=JSON.parse(localStorage.getItem(scope)||'[]');if(Array.isArray(stored))lists=stored}catch{tell('تعذر قراءة القوائم السابقة.',true)}
  for(const list of lists){if(!Number.isFinite(list.partMinutes))list.partMinutes=30;if(!Number.isFinite(list.goalMinutes))list.goalMinutes=0;list.progress||={};const saved=checkpointFor(list);if(list.openListeningVersion!==23){if(saved)saved.done=false;list.openListeningVersion=23;}if(saved)list.progress[saved.itemId]||={position:saved.position,duration:saved.duration||0,completed:!!saved.done};}

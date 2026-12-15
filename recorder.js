@@ -40,8 +40,12 @@ const libraryDock=$('libraryPlaybackDock'),dockSeek=$('libraryDockSeek'),dockTog
 $('libraryDockStop').onclick=()=>{window.rajaLessons?.stop();refresh()};
 $('libraryDockBack10').onclick=()=>window.rajaLessons?.seekBy(-10);
 $('libraryDockForward10').onclick=()=>window.rajaLessons?.seekBy(10);
-$('libraryDockPrevious').onclick=()=>window.rajaLibraryPlayerNavigation?.play(window.rajaLessons?.state()?.libraryId,-1);
-$('libraryDockNext').onclick=()=>window.rajaLibraryPlayerNavigation?.play(window.rajaLessons?.state()?.libraryId,1);
+async function playLibraryNeighbor(direction){
+ try{await window.rajaLibraryPlayerNavigation?.play(window.rajaLessons?.state()?.libraryId,direction)}
+ catch(error){$('localStatus').textContent=error.message||'تعذّر تشغيل المقطع.'}
+}
+$('libraryDockPrevious').onclick=()=>void playLibraryNeighbor(-1);
+$('libraryDockNext').onclick=()=>void playLibraryNeighbor(1);
 dockToggle.onclick=async()=>{await window.rajaLessons?.toggle();refresh()};
 dockSeek.oninput=e=>window.rajaLessons?.seek(Number(e.target.value));
 function refreshLibraryDock(state){
