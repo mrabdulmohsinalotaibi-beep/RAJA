@@ -19,11 +19,7 @@ function importError(error){
 let dbOpen, previewURL = '';
 async function db(){
   if(!dbOpen) dbOpen=(async()=>{
-    const auth=await (window.rajaAuthReady||Promise.resolve({configured:false,user:null}));
-    if(auth?.configured && !auth.user?.id && !auth.guestAllowed)throw Error('يرجى تسجيل الدخول أولًا.');
-    const name=auth?.user?.id
-      ? 'raja-personal-library-'+String(auth.user.id).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,100)
-      : 'raja-local-library';
+    const {database:name}=await window.rajaDeviceLibraryReady;
     return new Promise((ok,no)=>{
       const r=indexedDB.open(name,1);
       r.onupgradeneeded=()=>{
@@ -461,11 +457,6 @@ window.rajaLibrary={
   if(!item||item.deleted)throw Error('المقطع غير موجود في مكتبة هذا الجهاز.');
   if(stored?.blob)return {blob:stored.blob,mime:item.mime||stored.blob.type};
   throw Error('المقطع غير محفوظ على هذا الجهاز. أعد استيراده من «ملفاتي».');
- },
- async importGuest(){
-  const guest=await new Promise((ok,no)=>{const r=indexedDB.open('raja-local-library',1);r.onupgradeneeded=()=>{for(const store of ['items','blobs'])if(!r.result.objectStoreNames.contains(store))r.result.createObjectStore(store,{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-  const all=store=>new Promise((ok,no)=>{const r=guest.transaction(store).objectStore(store).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-  try{const [items,blobs]=await Promise.all([all('items'),all('blobs')]),existing=new Set((await localItems()).map(x=>x.id)),byId=new Map(blobs.map(x=>[x.id,x.blob]));for(const item of items)if(!existing.has(item.id)&&!item.deleted)await write({...item,cloud:false},byId.get(item.id));await refresh();window.dispatchEvent(new Event('raja-library-change'));return items.length}finally{guest.close()}
  }
 };
 window.rajaLibrarySaveYouTubeMedia=async function({videoId,kind,format,quality}) {

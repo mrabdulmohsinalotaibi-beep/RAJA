@@ -1,4 +1,4 @@
-/* Account-scoped sequential lessons. Media stays in the existing device library. */
+/* Sequential lessons within the existing device library. */
 (() => {
 'use strict';
 const $=id=>document.getElementById(id),core=window.RajaLessons;
@@ -850,31 +850,11 @@ window.addEventListener('storage',e=>{
  stop(false);try{lists=JSON.parse(e.newValue||'[]');render();tell('تم تحديث القوائم من نافذة أخرى.')}catch{}
 });
 window.rajaLessonsReady=(async()=>{
- const auth=await window.rajaAuthReady;
- if(auth?.configured&&!auth.user?.id&&!auth.guestAllowed)return;
- scope='raja-lessons-v1-'+(auth?.user?.id?auth.user.id:'local');
+ scope=(await window.rajaDeviceLibraryReady).lessons;
  try{const modes=JSON.parse(localStorage.getItem(scope+':track-sorts')||'{}');for(const [id,mode] of Object.entries(modes))if(safeId(id)&&core.mediaSortOptions.some(([value])=>value===mode))trackSortModes.set(id,mode)}catch{}
  try{selectedId=localStorage.getItem(scope+':selected')||'';const stored=JSON.parse(localStorage.getItem(scope+':positions')||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))checkpoints=stored}catch{}
  try{const stored=JSON.parse(localStorage.getItem(scope)||'[]');if(Array.isArray(stored))lists=stored}catch{tell('تعذر قراءة القوائم السابقة.',true)}
  for(const list of lists){if(!Number.isFinite(list.partMinutes))list.partMinutes=30;if(!Number.isFinite(list.goalMinutes))list.goalMinutes=0;list.progress||={};const saved=checkpointFor(list);if(list.openListeningVersion!==23){if(saved)saved.done=false;list.openListeningVersion=23;}if(saved)list.progress[saved.itemId]||={position:saved.position,duration:saved.duration||0,completed:!!saved.done};}
  bindLessonBackup();await reloadLibrary();const chosen=selectedList();if(chosen?.items.length&&partMinutes(chosen)&&!planFor(chosen))void prepareParts(chosen).catch(e=>tell(e.message,true));
- const importButton=$('importGuestLibrary');
- if(auth?.user?.id&&importButton){
-  importButton.hidden=false;
-  importButton.onclick=async()=>{
-   if(!confirm('إضافة الملفات والقوائم المحفوظة في مكتبة الضيف على هذا الجهاز إلى حسابك هنا فقط؟ لن تُرفع أو تُزامن.'))return;
-   importButton.disabled=true;
-   try{
-    const count=await window.rajaLibrary.importGuest();
-    const guest=JSON.parse(localStorage.getItem('raja-lessons-v1-local')||'[]');
-    let points={};try{points=JSON.parse(localStorage.getItem('raja-lessons-v1-local:positions')||'{}')}catch{}
-    const listsAdded=window.rajaLessons.importLocalLists(guest,points,localStorage.getItem('raja-lessons-v1-local:selected'));
-    await reloadLibrary();
-    const message='تم فحص '+count+' عناصر وإضافة '+listsAdded+' قوائم من مكتبة هذا الجهاز. لا توجد مزامنة سحابية.';
-    tell(message);if($('localStatus'))$('localStatus').textContent=message;
-   }catch(e){const message=e.message||'تعذر استيراد مكتبة الضيف.';tell(message,true);if($('localStatus'))$('localStatus').textContent=message;}
-   finally{importButton.disabled=false}
-  };
- }
 })().catch(e=>tell(e.message,true));
 })();

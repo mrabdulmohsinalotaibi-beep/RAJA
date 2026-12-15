@@ -34,17 +34,10 @@ function storeLocal(){
  try{localStorage.setItem(scope,JSON.stringify(data));}
  catch{notice('لم تتوفر مساحة لحفظ البيانات محليًا.',true)}
 }
-function authScope(){
- const state=window.rajaAuthState?.();
- if(state?.configured&&!state.user?.id&&!state.guestAllowed)return null;
- return state?.user?.id?'raja-organizer-'+state.user.id:'raja-organizer-local';
-}
 async function bootstrap(){
- await (window.rajaAuthReady||Promise.resolve());
- const value=authScope();
- if(!value){$('organizerSection').hidden=true;return}
+ scope=(await window.rajaDeviceLibraryReady).organizer;
  $('organizerSection').hidden=false;
- scope=value;data=readLocal();render();
+ data=readLocal();render();
  notice('المفضلة والقوائم والأجزاء الزمنية محفوظة على هذا الجهاز فقط؛ لا تتم مزامنتها مع أي جهاز آخر.');
 }
 function changed(message){
