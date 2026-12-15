@@ -194,3 +194,7 @@ input[type=range]{accent-color:var(--raja-burgundy)}
 #libraryDockMessage:empty{display:none}
 #libraryPlaybackVisual{position:relative}
 #libraryPlaybackVisual #lessonNow:has(:is(video:not([hidden]),#lessonYoutubeWrap:not([hidden]))){position:relative;inset:auto;width:100%;height:min(28dvh,180px);min-height:85px;margin:0 0 4px;border-radius:8px}
+
+#library #librarySelectionBar.library-range-open{position:sticky;top:0;z-index:3;background:var(--panel);border-radius:8px;box-shadow:0 2px 8px #3d301213;padding:6px;}
+#libraryRangeHint{flex-basis:100%;color:var(--ink);font-size:12px;line-height:1.55;margin:1px 0;overflow-wrap:anywhere}
+#library .lib-item[data-range-anchor] .lib-play,#library #librarySelectRange[aria-pressed=true]{border-color:var(--gold);background:var(--screen);font-weight:700}

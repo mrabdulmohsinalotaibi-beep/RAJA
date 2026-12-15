@@ -27,6 +27,24 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await rows.first().locator('.lib-options').click();await menu.waitFor();
   assert.equal(await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).isVisible(),true);
   const downloaded=p.waitForEvent('download');await menu.getByRole('button',{name:'حفظ في الملفات',exact:true}).click();await downloaded;
+  const initial=await rows.evaluateAll(xs=>xs.map(x=>x.dataset.libraryId));
+  await p.getByRole('button',{name:'تحديد نطاق',exact:true}).click();
+  await rows.nth(2).locator('[data-file-play]').click();
+  assert.equal(await rows.nth(2).getAttribute('data-range-anchor'),'');
+  await rows.nth(1).locator('[data-file-play]').click();
+  assert.deepEqual(await rows.evaluateAll(xs=>xs.filter(x=>x.hasAttribute('data-selected')).map(x=>x.dataset.libraryId)),initial.slice(1));
+  assert.deepEqual(await rows.evaluateAll(xs=>xs.map(x=>x.dataset.libraryId)),initial);
+  assert.equal(await p.locator('#libraryPlaybackDock').isVisible(),true,'selecting does not leave the files player');
+  await p.getByRole('button',{name:'تحديد نطاق',exact:true}).click();
+  await rows.first().locator('input').click();
+  await rows.last().locator('input').click();
+  assert.equal(await p.locator('#localItems input:checked').count(),3);
+  await p.getByRole('button',{name:'تحديد نطاق',exact:true}).click();await rows.first().locator('[data-file-play]').click();
+  await p.locator('#localSearch').fill('مقطع-اسم-طويل');
+  await p.locator('#libraryRangeHint').waitFor({state:'hidden'});
+  assert.equal(await p.locator('.lib-item[data-range-anchor]').count(),0);
+  await p.locator('#localSearch').fill('');
+  await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===3);
   await p.getByRole('button',{name:'تحديد الكل',exact:true}).click();assert.equal(await p.locator('#localItems input:checked').count(),3);
   await p.locator('#localSearch').fill('مقطع-اسم-طويل');await rows.first().waitFor();await p.waitForFunction(()=>document.querySelectorAll('#localItems input:checked').length===1);
   await p.locator('#localSearch').fill('');await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===3);
@@ -47,6 +65,6 @@ function wav(seconds){const b=Buffer.alloc(44+16000*seconds);b.write('RIFF');b.w
   await p.locator('#librarySelectAll').click();p.once('dialog',d=>d.dismiss());await p.locator('#libraryBatchDelete').click();assert.equal(await rows.count(),4);
   p.once('dialog',d=>d.accept());await p.locator('#libraryBatchDelete').click();await p.waitForFunction(()=>document.querySelectorAll('#localItems .lib-item').length===0);
   assert.equal(await p.evaluate(async()=>(await window.rajaLibrary.items()).length),0);assert.deepEqual(errors,[]);
-  console.log('PASS compact rows, same-page WAV and YouTube dock, file actions, visible selection, atomic batch list and confirmed deletion');
+  console.log('PASS compact rows, same-page WAV and YouTube dock, bidirectional range and file actions, visible selection, atomic batch list and confirmed deletion');
  }finally{await browser?.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});

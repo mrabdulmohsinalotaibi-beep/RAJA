@@ -181,6 +181,7 @@ $('libraryPlaylistForm').onsubmit=async e=>{
  finally{submit.disabled=false;}
 };
 let selectionMode=false,visibleItems=[],refreshVersion=0,bulkBusy=false;
+let pickingRange=false,rangeStart=null;
 const selected=new Set(),numbers=new Intl.NumberFormat('ar-SA');
 function selectedItems(){return visibleItems.filter(item=>selected.has(item.id))}
 function libraryNeighbor(id,step){const i=visibleItems.findIndex(item=>item.id===id);return i<0?null:visibleItems[i+step]||null}
@@ -197,20 +198,50 @@ function selectionUI(){
  $('librarySelectAll').textContent=all?'إلغاء تحديد الكل':'تحديد الكل';
  $('librarySelectAll').title=$('localSearch').value.trim()?'تحديد كل نتائج البحث الظاهرة':'تحديد كل المقاطع الظاهرة';
  $('librarySelectionCount').textContent=selectionMode?numbers.format(count)+' محدد':'';
- $('librarySelectedActions').hidden=!selectionMode||!count;
+ const toolbar=$('librarySelectionBar'),range=$('librarySelectRange'),hint=$('libraryRangeHint');
+ toolbar.classList.toggle('library-range-open',pickingRange);
+ range.textContent=pickingRange?'إلغاء النطاق':'تحديد نطاق';
+ range.setAttribute('aria-pressed',String(pickingRange));range.disabled=bulkBusy||visibleItems.length<2;
+ hint.hidden=!pickingRange;
+ const first=rangeStart===null?null:visibleItems.find(i=>i.id===rangeStart);
+ hint.textContent=!pickingRange?'':first?'البداية: '+first.name+' · اختر آخر مقطع في النطاق.':'اختر أول مقطع، ثم اختر آخر مقطع لتحديدهما وما بينهما.';
+ $('librarySelectedActions').hidden=!selectionMode||!count||pickingRange;
  for(const id of ['librarySelectToggle','librarySelectAll','libraryBatchAdd','libraryBatchDelete'])$(id).disabled=bulkBusy;
  for(const row of root.querySelectorAll('.lib-item')){
   const key=row.dataset.libraryId,on=selected.has(key),box=row.querySelector('input');row.toggleAttribute('data-selected',on);
+  row.toggleAttribute('data-range-anchor',pickingRange&&key===rangeStart);
   box.checked=on;box.hidden=!selectionMode;box.disabled=bulkBusy;
   const play=row.querySelector('[data-file-play]');
-  play.setAttribute('aria-label',(selectionMode?'تحديد ':play.dataset.fileAction+' ')+play.title);
+  const purpose=pickingRange?(key===rangeStart?'بداية النطاق: ':rangeStart===null?'اختر بداية النطاق: ':'اختر نهاية النطاق: '):selectionMode?'تحديد ':play.dataset.fileAction+' ';
+  play.setAttribute('aria-label',purpose+play.title);
+  box.setAttribute('aria-label',(pickingRange?purpose:'تحديد ')+play.title);
   if(selectionMode)play.setAttribute('aria-pressed',String(on));else play.removeAttribute('aria-pressed');
  }
 }
-function endSelection(){selected.clear();selectionMode=false;selectionUI()}
-function toggleItem(id,on){if(!bulkBusy){if(on)selected.add(id);else selected.delete(id);selectionUI()}}
+function cancelRange(){pickingRange=false;rangeStart=null}
+function endSelection(){cancelRange();selected.clear();selectionMode=false;selectionUI()}
+function toggleItem(id,on){
+ if(bulkBusy)return;
+ if(pickingRange){
+  const end=visibleItems.findIndex(item=>item.id===id);
+  if(end<0)return;
+  if(rangeStart===null){rangeStart=id;selectionUI();return}
+  const start=visibleItems.findIndex(item=>item.id===rangeStart);
+  if(start<0){cancelRange();selectionUI();return}
+  selected.clear();
+  for(let i=Math.min(start,end);i<=Math.max(start,end);i++)selected.add(visibleItems[i].id);
+  cancelRange();selectionUI();return;
+ }
+ if(on)selected.add(id);else selected.delete(id);selectionUI();
+}
+$('librarySelectRange').onclick=()=>{
+ if(pickingRange){cancelRange();selectionUI();return}
+ if(visibleItems.length<2)return;
+ selectionMode=true;pickingRange=true;rangeStart=null;selectionUI();
+};
 $('librarySelectToggle').onclick=()=>{if(selectionMode)endSelection();else{selectionMode=true;selectionUI()}};
 $('librarySelectAll').onclick=()=>{
+ cancelRange();
  if(selected.size===visibleItems.length){selected.clear();selectionUI();return}
  selectionMode=true;for(const item of visibleItems)selected.add(item.id);selectionUI();
 };
@@ -240,7 +271,9 @@ menu.addEventListener('click',e=>{if(e.target!==menu)return;const a=menu.getBoun
 async function refresh(){
   const version=++refreshVersion,items=(await localItems()).sort((a,b)=>b.at-a.at);
   if(version!==refreshVersion)return;
-  visibleItems=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
+  const filtered=items.filter(x=>x.name.toLowerCase().includes($('localSearch').value.trim().toLowerCase()));
+  if(pickingRange&&(filtered.length!==visibleItems.length||filtered.some((item,i)=>item.id!==visibleItems[i].id)))cancelRange();
+  visibleItems=filtered;
   const available=new Set(visibleItems.map(x=>x.id));for(const id of selected)if(!available.has(id))selected.delete(id);
   $('localCount').textContent=items.filter(x=>x.type==='file').length+' ملفات محفوظة • '+items.filter(x=>x.type==='youtube').length+' روابط يوتيوب';
   const root=$('localItems'),frag=document.createDocumentFragment();
