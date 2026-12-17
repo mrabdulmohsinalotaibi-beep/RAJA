@@ -121,8 +121,21 @@
 </details></section>
 <section class="raja-panel" data-tab-panel="settings" hidden>
 <h1 class="raja-section-title">الإعدادات</h1>
-<section class="raja-settings-list" aria-labelledby="rajaLocalSection"><h2 id="rajaLocalSection">مكتبتي على هذا الجهاز</h2><p class="raja-tip">رَجْع يعمل بدون حساب. المقاطع والقوائم ومواضع الاستماع محفوظة هنا فقط؛ لا تُزامن أو تُرفع تلقائيًا.</p>
+<section class="raja-settings-list" aria-labelledby="rajaLocalSection"><h2 id="rajaLocalSection">مكتبتي على هذا الجهاز</h2><p class="raja-tip">رَجْع يعمل بدون حساب. المقاطع والقوائم ومواضع الاستماع محفوظة هنا فقط؛ لا تُرفع إلى أي سحابة ما لم تربط حساب Dropbox وتفعّل الحفظ.</p>
 <div class="raja-settings-item"><h3>نسخة محلية من قوائم الاستماع</h3><p>تنقل النسخة القوائم ومواضع الاستماع فقط. لا تتضمن الصوت أو الفيديو. عند الاستعادة، أضف الملفات الأصلية أولًا من «ملفاتي»، ثم استعد النسخة. تبقى قوائمك الحالية كما هي.</p><div class="line"><button id="rajaExportLessons" type="button" disabled>تنزيل نسخة القوائم</button><label class="org-btn" for="rajaRestoreLessons">استعادة نسخة</label><input id="rajaRestoreLessons" type="file" accept=".json,application/json" disabled></div><p id="rajaBackupStatus" role="status" aria-live="polite"></p></div>
+</section>
+<section class="raja-settings-list" id="rajaDropbox" aria-labelledby="rajaDropboxTitle" hidden>
+<h2 id="rajaDropboxTitle">سحابتي الشخصية · Dropbox</h2>
+<div class="raja-settings-item"><p>اختياري. تُشفّر القوائم ومواضع الاستماع على جهازك قبل إرسالها إلى مجلد رَجْع في حسابك. ملفات الصوت والفيديو لا تُرفع.</p>
+<p>عند الاستعادة على جهاز آخر، أضف ملفاتك الأصلية أولًا. الحفظ التلقائي يعمل أثناء فتح الصفحة واتصالها وبعد فتح النسخ بعبارة الاستعادة. بعد إغلاق الصفحة قد يلزم إعادة الربط والفتح.</p>
+<button type="button" id="rajaDbxLink" disabled>ربط Dropbox</button>
+<div id="rajaDbxControls" hidden>
+<label for="rajaDbxPass">عبارة الاستعادة (١٢ حرفًا على الأقل)</label>
+<input id="rajaDbxPass" type="password" minlength="12" maxlength="256" autocomplete="off" spellcheck="false">
+<button type="button" id="rajaDbxUnlock">فتح النسخ أو إعداد عبارة جديدة</button>
+<label><input type="checkbox" id="rajaDbxAuto" disabled> حفظ تغييرات القوائم تلقائيًا في هذه الجلسة</label>
+<div class="line"><button id="rajaDbxSave" type="button" disabled>حفظ نسخة الآن</button><button id="rajaDbxRestore" type="button" disabled>استعادة أحدث نسخة</button><button id="rajaDbxUnlink" type="button">فصل Dropbox</button></div>
+</div><p id="rajaDbxStatus" role="status" aria-live="polite"></p></div>
 </section>
 <details class="raja-advanced raja-settings-list"><summary>إعدادات إضافية</summary><div class="raja-settings-item"><h3>تثبيت رَجْع</h3><p>يمكن إضافة رَجْع إلى الشاشة الرئيسية دون متجر التطبيقات.</p><button id="install" type="button" hidden>تثبيت التطبيق</button><small id="installHelp">في Safari اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية».</small></div><details class="raja-advanced raja-settings-item"><summary>جدولة مقطع اليوم (محليًا)</summary><p>هذه الجدولة تُحفظ على جهازك فقط وليست لوحة إدارة مشتركة.</p>
 <form id="form"><label class="wide">عنوان المقطع<input id="title" required maxlength="120"></label><label class="wide">رابط ملف مباشر<input id="media" type="url" required></label><label>من تاريخ<input id="from" type="date" required></label><label>إلى تاريخ<input id="to" type="date" required></label><button class="wide" type="submit">حفظ الجدولة</button></form>
@@ -177,4 +190,4 @@ $('form').onsubmit=e=>{e.preventDefault();let u;try{u=new URL($('media').value);
 $('clear').onclick=()=>{if(confirm('مسح الجدولة المحلية؟')){localStorage.removeItem(key);v.removeAttribute('src');v.load();$('featured').textContent='لم يُضف مقطع اليوم بعد.';refresh()}};refresh();
 
 window.rajaLoadMedia=load;window.rajaOpenYoutube=openYouTube;window.rajaYoutubeId=youtubeId;
-</script><script src="/site-config.js?v=49" defer></script><script src="/device-library.js?v=49" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/lesson-core.js?v=46" defer></script><script src="/library.js?v=49" defer></script><script src="/format-picker.js?v=49" defer></script><script src="/app-shell.js?v=49" defer></script><script src="/organizer.js?v=49" defer></script><script src="/lessons.js?v=49" defer></script><script src="/recorder.js?v=49" defer></script></body></html>
+</script><script src="/site-config.js?v=49" defer></script><script src="/device-library.js?v=49" defer></script><script src="/file-fingerprint.js?v=30" defer></script><script src="/lesson-core.js?v=46" defer></script><script src="/library.js?v=49" defer></script><script src="/format-picker.js?v=49" defer></script><script src="/app-shell.js?v=49" defer></script><script src="/organizer.js?v=49" defer></script><script src="/lessons.js?v=50" defer></script><script src="/dropbox-core.js?v=1" defer></script><script src="/dropbox.js?v=1" defer></script><script src="/recorder.js?v=49" defer></script></body></html>

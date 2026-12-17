@@ -24,6 +24,10 @@ on:
       - 'library.js'
       - 'file-fingerprint.js'
       - 'cloud-sync.js'
+      - 'dropbox-core.js'
+      - 'dropbox.js'
+      - 'functions/api/dropbox-config.js'
+      - 'functions/auth/dropbox/**'
       - 'sync-core.js'
       - 'functions/api/sync.js'
       - 'functions/api/cloud-file.js'
@@ -51,6 +55,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify daily lessons and mobile playback locally
         run: node tests/cache-version.cjs && node tests/lesson-core.cjs && node tests/listening-parts.cjs && node tests/file-fingerprint.cjs && node tests/lesson-player.cjs && node tests/recorder-shell.cjs && node tests/contact-auth.cjs && node tests/password-auth.cjs && node tests/admin-api.cjs && node tests/site-ads.cjs && node tests/admin-ui-e2e.cjs && node tests/password-ui-e2e.cjs && node tests/sync-core.cjs && node tests/cloud-api.cjs && node tests/device-local.cjs && node tests/resume-e2e.cjs && node tests/local-mp3-e2e.cjs && node tests/lessons-e2e.cjs && node tests/classic-layout.cjs && node tests/edit-today-e2e.cjs && node tests/parts-e2e.cjs && node tests/duplicates-e2e.cjs && node tests/repeat-e2e.cjs && node tests/youtube-shortcuts-e2e.cjs && node tests/quick-start-backup-e2e.cjs && node tests/playlist-panel-e2e.cjs && node tests/raja-simple-pages-e2e.cjs && node tests/library-resume-e2e.cjs && node tests/library-compact-e2e.cjs
+      - name: Verify optional Dropbox backup with synthetic fixtures
+        run: node tests/dropbox-core.cjs && node tests/dropbox-e2e.cjs
       - name: Verify live RAJA mobile UI with mocked media endpoints
         env:
           RAJA_URL: https://raja.athat.app/

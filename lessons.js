@@ -674,13 +674,7 @@ function cleanList(raw,fileIdFor){
  return {list:{id:raw.id,name:raw.name.trim().slice(0,100),items,cursor,progress,goalMinutes:n,minutes:n||30,start,partMinutes:Math.floor(number(raw.partMinutes,720)),repeatMode:repeatMode(raw),openListeningVersion:23},missing};
 }
 const PACK='raja-listening-backup-v1',PACK_LIMIT=8*1024*1024;
-function bindLessonBackup(){
- const download=$('rajaExportLessons'),upload=$('rajaRestoreLessons'),status=$('rajaBackupStatus');
- if(!download||!upload||!status)return;
- download.disabled=upload.disabled=false;
- let busy=false;
- async function perform(task){if(busy)return;busy=true;download.disabled=upload.disabled=true;try{await task()}catch(e){status.textContent=e.message||'تعذرت العملية.'}finally{busy=false;download.disabled=upload.disabled=false}}
- download.onclick=()=>void perform(async()=>{
+async function buildLessonBackup(){
   save(false);if(!lists.length)throw Error('ما عندك قوائم للتصدير حتى الآن.');
   const local=new Map((await window.rajaLibrary.items()).map(i=>[i.id,i]));
   const files=Object.create(null);
@@ -691,14 +685,12 @@ function bindLessonBackup(){
   }
   const exported=lists.map(l=>cleanList(l,id=>({id,mime:local.get(id)?.mime})).list),positions=Object.create(null);
   for(const l of exported){const point=cleanCheckpoint(l,own(checkpoints,l.id));if(point)positions[l.id]=point}
-  const blob=new Blob([JSON.stringify({format:PACK,lists:exported,positions,selected:selectedList()?.id,files})],{type:'application/json'});
+  const pack={format:PACK,lists:exported,positions,selected:selectedList()?.id,files};
+  const blob=new Blob([JSON.stringify(pack)]);
   if(blob.size>PACK_LIMIT)throw Error('النسخة أكبر من الحد المدعوم.');
-  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='raja-listening-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  status.textContent='تم تجهيز نسخة '+exported.length+' قوائم للتنزيل، بدون ملفات الوسائط.';
- });
- upload.onchange=()=>{const file=upload.files[0];upload.value='';if(!file)return;void perform(async()=>{
-  if(file.size>PACK_LIMIT)throw Error('حجم النسخة أكبر من الحد المدعوم.');
-  let data;try{data=JSON.parse(await file.text())}catch{throw Error('تعذر قراءة ملف النسخة.')}
+  return pack;
+}
+async function restoreLessonBackup(data,approve=confirm){
   if(data?.format!==PACK||!Array.isArray(data.lists)||!data.lists.length||data.lists.length>50)throw Error('هذا الملف ليس نسخة قوائم صالحة من رَجْع.');
   const local=(await window.rajaLibrary.items()).filter(i=>i.type==='file'),byId=new Map(local.map(i=>[i.id,i])),byHash=new Map();
   for(const i of local){if(hashOK(i.fingerprint))byHash.set(i.fingerprint,i)}
@@ -714,14 +706,33 @@ function bindLessonBackup(){
   }
   const hint=missing.size?' ملفات مطلوبة: '+[...missing.values()].slice(0,4).join('، ')+(missing.size>4?'، وغيرها':'')+'. أضفها في «ملفاتي» وأعد الاستعادة.':'';
   const count=Math.min(prepared.length,50-lists.length);
-  if(count===0){status.textContent=hint.trim()||(skipped?'القوائم موجودة هنا بالفعل ولم تُستبدل.':'لا تتسع المكتبة لقوائم إضافية.');return}
-  if(!confirm('استعادة '+count+' قوائم دون استبدال القوائم الحالية؟'+hint)){status.textContent='أُلغيت الاستعادة. لم يتغير شيء.';return}
+  if(count===0){return hint.trim()||(skipped?'القوائم موجودة هنا بالفعل ولم تُستبدل.':'لا تتسع المكتبة لقوائم إضافية.')}
+  if(!approve('استعادة '+count+' قوائم دون استبدال القوائم الحالية؟'+hint)){return 'أُلغيت الاستعادة. لم يتغير شيء.'}
   const added=mergeLocalLists(prepared,data.positions,data.selected);
-  status.textContent='تمت استعادة '+added+' قوائم. لم نغيّر القوائم الحالية.'+(prepared.length>added?' لم تتسع المكتبة لكل القوائم.':'')+hint;
+  return 'تمت استعادة '+added+' قوائم. لم نغيّر القوائم الحالية.'+(prepared.length>added?' لم تتسع المكتبة لكل القوائم.':'')+hint;
+}
+function bindLessonBackup(){
+ const download=$('rajaExportLessons'),upload=$('rajaRestoreLessons'),status=$('rajaBackupStatus');
+ if(!download||!upload||!status)return;
+ download.disabled=upload.disabled=false;
+ let busy=false;
+ async function perform(task){if(busy)return;busy=true;download.disabled=upload.disabled=true;try{await task()}catch(e){status.textContent=e.message||'تعذرت العملية.'}finally{busy=false;download.disabled=upload.disabled=false}}
+ download.onclick=()=>void perform(async()=>{
+  const pack=await buildLessonBackup(), exported=pack.lists;
+  const blob=new Blob([JSON.stringify(pack)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='raja-listening-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  status.textContent='تم تجهيز نسخة '+exported.length+' قوائم للتنزيل، بدون ملفات الوسائط.';
+ });
+ upload.onchange=()=>{const file=upload.files[0];upload.value='';if(!file)return;void perform(async()=>{
+  if(file.size>PACK_LIMIT)throw Error('حجم النسخة أكبر من الحد المدعوم.');
+  let data;try{data=JSON.parse(await file.text())}catch{throw Error('تعذر قراءة ملف النسخة.')}
+  status.textContent=await restoreLessonBackup(data);
  });};
 }
 
 window.rajaLessons={
+ backupListening:buildLessonBackup,
+ restoreListening:restoreLessonBackup,
  snapshot:()=>JSON.parse(JSON.stringify(lists)),
  listOptions:()=>lists.map(l=>({id:l.id,name:l.name})),
  selectList,
